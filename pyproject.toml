@@ -14,3 +14,6 @@ all-weather = "all_weather.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["all_weather*"]
+
+[tool.setuptools.package-data]
+all_weather = ["fonts/*.ttf", "fonts/*.txt"]

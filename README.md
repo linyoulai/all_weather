@@ -4,9 +4,9 @@
 
 ## 查看与复现
 
-[演示报告](examples/demo/results/report.md) 使用确定性的合成行情，覆盖 1985 年 1 月至 2025 年 12 月共 492 个连续月末。[输入快照](examples/demo/snapshot/manifest.json)、[累计净值图](examples/demo/results/nav.png)和[月度结果](examples/demo/results/monthly.csv)随项目交付。当前环境未能下载完整的真实行情档案，真实历史回测和三组实盘代理检验仍待取得下表所列输入。
+[演示报告](examples/demo/results/report.md) 使用确定性的合成行情，覆盖 1985 年 1 月至 2025 年 12 月共 492 个连续月末。可查看[四个标的与年末再平衡净值图](examples/demo/results/nav.png)、[完整净值图](examples/demo/results/nav_all.png)、[输入快照](examples/demo/snapshot/manifest.json)和[月度结果](examples/demo/results/monthly.csv)。当前环境未能下载完整的真实行情档案，真实历史回测和三组实盘代理检验仍待取得下表所列输入。
 
-在项目目录运行。使用 Python 3.10 或更新版本，绘图依赖 Matplotlib。
+在项目目录运行。使用 Python 3.10 或更新版本，绘图依赖 Matplotlib。图表使用随包提供的[中文字体子集](all_weather/fonts/NOTICE.txt)。
 
 ```bash
 python3 -m pip install .

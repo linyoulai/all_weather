@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from all_weather.analysis import backtest, drawdowns, overlap, performance
@@ -233,6 +234,22 @@ class ModelTests(unittest.TestCase):
         limited = type(self.snapshot)(self.snapshot.kind, series, self.snapshot.sources, self.snapshot.sha256)
         self.assertEqual(monthly_market(limited, date_("2026-11-30")).months[-1], date_("2025-11-30"))
 
+    def test_main_chart_draws_annual_strategy_and_four_assets(self):
+        from all_weather.charts import cumulative
+
+        expected = {
+            "annual": "年末再平衡", "bond": "国开债（CBA05201）", "ndx": "纳指 100（人民币）",
+            "gold": "黄金（Au99.99）", "metals": "有色金属（IMCI）",
+        }
+        series = {name: [100, 100 + i] for i, name in enumerate(expected, start=1)}
+        market = monthly_market(self.snapshot, date_("1985-02-28"))
+        with patch("matplotlib.figure.Figure.savefig", autospec=True) as save:
+            cumulative(self.directory / "nav.png", market, series, synthetic=True)
+        figure = save.call_args.args[0]
+        lines = figure.axes[0].get_lines()
+        self.assertEqual([line.get_label() for line in lines], list(expected.values()))
+        self.assertEqual([list(line.get_ydata()) for line in lines], list(series.values()))
+
     def test_demo_report_is_reproducible_and_recalculable(self):
         outputs = [self.directory / "results-one", self.directory / "results-two"]
         for output in outputs:
@@ -256,6 +273,7 @@ class ModelTests(unittest.TestCase):
         ))
         for key in ("bond", "gold", "metals"):
             self.assertTrue((outputs[0] / "validation" / f"{key}.png").is_file())
+        self.assertTrue((outputs[0] / "nav_all.png").is_file())
         self.assertIn("合成数据", (outputs[0] / "report.md").read_text(encoding="utf-8"))
 
 

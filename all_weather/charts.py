@@ -1,12 +1,13 @@
 """Static plots for cumulative NAV, source coverage and proxy overlaps."""
 
-from datetime import date
+from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
 
 import matplotlib.dates as mdates
+import matplotlib.font_manager as fonts
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter, PercentFormatter
 
@@ -14,13 +15,27 @@ from .calendar import next_month_end, prior_month_end
 from .model import HANDOFFS
 
 NAMES = {
-    "monthly": "Monthly", "quarterly": "Quarterly", "annual": "Annual", "buy_hold": "Buy and hold",
-    "bond": "CDB bonds", "ndx": "Nasdaq-100 in CNY", "gold": "Gold", "metals": "Base metals",
+    "monthly": "月末再平衡", "quarterly": "季末再平衡", "annual": "年末再平衡", "buy_hold": "买入后持有",
+    "bond": "国开债", "ndx": "纳指 100（人民币）", "gold": "黄金", "metals": "有色金属",
 }
-COLORS = ("#177266", "#426BA5", "#AC642C", "#784C78")
+NAV_LABELS = {
+    **NAMES, "bond": "国开债（CBA05201）", "gold": "黄金（Au99.99）", "metals": "有色金属（IMCI）",
+}
+COLORS = {
+    "monthly": "#177266", "quarterly": "#426BA5", "annual": "#25263D", "buy_hold": "#784C78",
+    "bond": "#177266", "ndx": "#426BA5", "gold": "#AC642C", "metals": "#784C78",
+}
 ACTUAL = "#C1DDDA"
 PROXY = "#D7CBEB"
 GAP = "#BC8135"
+ASSETS = ("bond", "ndx", "gold", "metals")
+STRATEGIES = ("monthly", "quarterly", "annual", "buy_hold")
+
+CHINESE_FONT = Path(__file__).with_name("fonts") / "DroidSansFallbackSubset.ttf"
+fonts.fontManager.addfont(CHINESE_FONT)
+CHART_STYLE = {
+    "font.family": [fonts.FontProperties(fname=CHINESE_FONT).get_name(), "DejaVu Sans"],
+}
 
 
 def axes_style(axes):
@@ -35,7 +50,12 @@ def axes_style(axes):
 def year_axis(axis):
     locator = mdates.AutoDateLocator(minticks=4, maxticks=12)
     axis.xaxis.set_major_locator(locator)
-    axis.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
+    axis.xaxis.set_major_formatter(mdates.ConciseDateFormatter(
+        locator,
+        formats=["%Y年", "%m月", "%d日", "%H:%M", "%H:%M", "%S"],
+        zero_formats=["", "%Y年", "%m月", "%m月%d日", "%H:%M", "%H:%M"],
+        offset_formats=["", "%Y年", "%Y年%m月", "%Y年%m月%d日", "%Y年%m月%d日", "%Y年%m月%d日"],
+    ))
 
 
 def source_bands(axis, market):
@@ -56,78 +76,93 @@ def source_bands(axis, market):
         for switch, name in HANDOFFS[key]:
             if first <= switch <= last:
                 axis.vlines(switch, lane - 0.32, lane + 0.32, color="#415C62", linewidth=1)
-                axis.annotate(f"{name}  {switch:%Y-%m}", (switch, lane), xytext=(-5, 0),
+                axis.annotate(f"{name}  {switch:%Y年%m月}", (switch, lane), xytext=(-5, 0),
                               textcoords="offset points", ha="right", va="center", fontsize=8,
                               color="#233348")
     axis.set_yticks(range(len(HANDOFFS)), [NAMES[key] for key in HANDOFFS])
     axis.invert_yaxis()
     axis.set_xlim(first, last)
-    axis.set_title("Data sources  ·  Purple: backfill  ·  Green: observed  ·  Amber: proxy patch",
+    axis.set_title("数据来源  ·  紫色为历史代理  ·  绿色为基准观测  ·  橙色为缺月补值",
                    loc="left", fontsize=10, color="#334155")
     axis.grid(False)
 
 
-def cumulative(path, market, series, synthetic):
-    figure, (portfolio, assets, source) = plt.subplots(
-        3, 1, figsize=(13, 9), sharex=True, layout="constrained",
-        gridspec_kw={"height_ratios": (2, 2, 0.82)},
+def nav_panel(axis, months, series, keys):
+    for key in keys:
+        is_annual = key == "annual"
+        axis.plot(months, series[key], label=NAV_LABELS[key], color=COLORS[key],
+                  linewidth=2.6 if is_annual else 1.7,
+                  linestyle="--" if key == "buy_hold" else "-",
+                  zorder=4 if is_annual else 3)
+    axis.set_yscale("log")
+    axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f}"))
+    axis.set_ylabel("累计净值（对数刻度）")
+    axis.legend(loc="upper left", ncols=2, frameon=False, fontsize=9)
+
+
+@matplotlib.rc_context(CHART_STYLE)
+def cumulative(path, market, series, synthetic, *, include_all=False):
+    if include_all:
+        panels = ((STRATEGIES, "四种组合策略"), (ASSETS, "四个标的"))
+        title = "四资产组合与标的净值"
+        figure_size = (13, 9)
+    else:
+        panels = ((("annual", *ASSETS), ""),)
+        title = "四个标的与年末再平衡净值"
+        figure_size = (13, 6.8)
+    figure, axes = plt.subplots(
+        len(panels) + 1, 1, figsize=figure_size, sharex=True, layout="constrained",
+        gridspec_kw={"height_ratios": [2] * len(panels) + [0.62]},
     )
-    title = "Four-asset portfolio in CNY"
-    figure.suptitle(title + ("  ·  SYNTHETIC DEMO" if synthetic else ""),
+    figure.suptitle(title + ("  ·  合成数据演示" if synthetic else ""),
                     x=0.05, ha="left", fontsize=18, weight="bold", color="#162736")
-    axes_style((portfolio, assets, source))
-    for axis, keys, label in (
-        (portfolio, ("monthly", "quarterly", "annual", "buy_hold"), "PORTFOLIO STRATEGIES"),
-        (assets, ("bond", "ndx", "gold", "metals"), "UNDERLYING ASSETS"),
-    ):
-        for key, color in zip(keys, COLORS):
-            style = "--" if key == "buy_hold" else "-"
-            axis.plot(market.months, series[key], label=NAMES[key], color=color,
-                      lw=1.7, ls=style)
-        axis.set_yscale("log")
-        axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f}"))
-        axis.set_ylabel("NAV  ·  log scale")
-        axis.set_title(label, loc="left", fontsize=10, weight="bold", color="#334155")
-        axis.legend(loc="upper left", ncols=2, frameon=False, fontsize=9)
+    axes_style(axes)
+    for axis, (keys, label) in zip(axes[:-1], panels):
+        nav_panel(axis, market.months, series, keys)
+        subtitle = f"{label}  ·  " if label else ""
+        axis.set_title(f"{subtitle}人民币计价，起点为 100", loc="left", fontsize=10, color="#334155")
+    source = axes[-1]
     source_bands(source, market)
     year_axis(source)
     figure.savefig(path, dpi=150)
     plt.close(figure)
 
 
+@matplotlib.rc_context(CHART_STYLE)
 def validation(path, summary, rows, synthetic):
     figure, (nav, error) = plt.subplots(2, 1, figsize=(11, 6), sharex=True,
                                        layout="constrained", gridspec_kw={"height_ratios": (2, 1)})
     label = NAMES[summary["asset"]]
-    figure.suptitle(f"{label} proxy vs {summary['benchmark'].upper()}"
-                    + ("  ·  SYNTHETIC DEMO" if synthetic else ""),
+    benchmark = HANDOFFS[summary["asset"]][-1][1]
+    figure.suptitle(f"{label}代理与基准对照（{benchmark}）"
+                    + ("  ·  合成数据演示" if synthetic else ""),
                     x=0.05, ha="left", fontsize=16, weight="bold", color="#162736")
     axes_style((nav, error))
     if rows:
         months = [row["month_end"] for row in rows]
-        nav.plot(months, [row["proxy_nav"] for row in rows], label="Independent proxy", color=COLORS[0])
-        nav.plot(months, [row["actual_nav"] for row in rows], label="Benchmark observations",
-                 color=COLORS[1], marker=".", markersize=2.5)
+        nav.plot(months, [row["proxy_nav"] for row in rows], label="独立代理", color=COLORS["bond"])
+        nav.plot(months, [row["actual_nav"] for row in rows], label="基准观测",
+                 color=COLORS["ndx"], marker=".", markersize=2.5)
         nav.legend(loc="upper left", frameon=False)
-        nav.set_title(f"{summary['start']:%Y-%m} to {summary['end']:%Y-%m}  ·  "
-                      f"{summary['paired_months']} paired levels  ·  "
-                      f"{summary['monthly_returns']} paired monthly returns",
+        nav.set_title(f"{summary['start']:%Y年%m月}至{summary['end']:%Y年%m月}  ·  "
+                      f"{summary['paired_months']} 个配对月末  ·  "
+                      f"{summary['monthly_returns']} 个配对月收益",
                       loc="left", fontsize=10, color="#334155")
         errors = [(m, row["monthly_return_error"]) for m, row in zip(months, rows)
                   if row["monthly_return_error"] is not None]
         if errors:
             x, y = zip(*errors)
-            error.bar(x, y, width=20, color=COLORS[2], alpha=0.8)
+            error.bar(x, y, width=20, color=COLORS["gold"], alpha=0.8)
         for axis in (nav, error):
             axis.set_xlim(prior_month_end(months[0]), next_month_end(months[-1]))
         year_axis(error)
     else:
-        nav.text(0.5, 0.5, "No overlapping observations", transform=nav.transAxes,
+        nav.text(0.5, 0.5, "暂无重叠观测", transform=nav.transAxes,
                  ha="center", va="center", color="#334155")
         error.set_xticks([])
-    nav.set_ylabel("NAV  ·  start = 100")
-    error.set_ylabel("Return difference")
+    nav.set_ylabel("累计净值（起点为 100）")
+    error.set_ylabel("月收益差")
     error.axhline(0, color="#708093", linewidth=0.75)
-    error.yaxis.set_major_formatter(PercentFormatter(xmax=1, decimals=0))
+    error.yaxis.set_major_formatter(PercentFormatter(xmax=1))
     figure.savefig(path, dpi=150)
     plt.close(figure)

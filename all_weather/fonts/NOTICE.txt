@@ -1,0 +1,12 @@
+Droid Sans Fallback
+Copyright (c) 2005-2008, The Android Open Source Project
+Licensed under the Apache License, Version 2.0. See APACHE-2.0.txt.
+
+DroidSansFallbackSubset.ttf is a modified subset for the Chinese chart labels.
+The source font is Droid Sans Fallback Regular bundled by MuPDF and available
+from PyMuPDF as Font("cjk"). Only glyphs needed by the chart labels are retained.
+MuPDF source and notice are available at
+https://github.com/ArtifexSoftware/mupdf/tree/master/resources/fonts/droid
+
+To refresh the subset, use FontTools to subset the source font to the
+characters in all_weather/charts.py, retaining the font's name records.

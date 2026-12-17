@@ -4,7 +4,7 @@
 
 区间为 1985-01 至 2025-12，共 492 个月末。初始净值为 100，交易成本为零，年化无风险利率为 0.00%。
 
-[累计净值图](nav.png) · [逐月结果](monthly.csv) · [来源交接](handoffs.csv) · [绩效明细](performance.csv) · [所有水下期](drawdowns.csv) · [运行参数和快照指纹](run.json)
+[四个标的与年末再平衡净值图](nav.png) · [完整净值图](nav_all.png) · [逐月结果](monthly.csv) · [来源交接](handoffs.csv) · [绩效明细](performance.csv) · [所有水下期](drawdowns.csv) · [运行参数和快照指纹](run.json)
 
 ## 收益与风险
 
