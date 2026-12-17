@@ -1,0 +1,59 @@
+{
+  "kind": "historical",
+  "series": {
+    "deposit": {
+      "path": "reference/deposit.csv",
+      "source": "World Bank historical rate table through 1989 and PBOC Table 2-5 from 1990; see README data sources"
+    },
+    "fx": {
+      "path": "raw/DEXCHUS.csv",
+      "format": "fred",
+      "source": "Federal Reserve Board via FRED, DEXCHUS daily USD/CNY, https://fred.stlouisfed.org/series/DEXCHUS"
+    },
+    "ndx": {
+      "path": "raw/ndx.csv",
+      "source": "Nasdaq-100 USD price index close, https://indexes.nasdaq.com/index/History/NDX"
+    },
+    "cba02551": {
+      "path": "raw/cba02551.csv",
+      "source": "ChinaBond CBA02551 wealth index, https://indices.chinabond.com.cn/cbweb-mn/indices/single_index_query?locale=zh_CN"
+    },
+    "cba05201": {
+      "path": "raw/cba05201.csv",
+      "source": "ChinaBond CBA05201 wealth index, https://indices.chinabond.com.cn/cbweb-mn/indices/single_index_query?locale=zh_CN"
+    },
+    "au9999": {
+      "path": "raw/au9999.csv",
+      "source": "Shanghai Gold Exchange Au99.99 close, https://www.sge.com.cn/sjzx/quotation_daily_new"
+    },
+    "imci": {
+      "path": "raw/imci.csv",
+      "source": "Shanghai Futures Exchange IMCI close, https://www.shfe.com.cn/eng/insights/Frontier/Index/"
+    },
+    "gold": {
+      "path": "raw/CMO-Historical-Data-Monthly.xlsx",
+      "format": "pink-sheet-xlsx",
+      "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
+    },
+    "copper": {
+      "path": "raw/CMO-Historical-Data-Monthly.xlsx",
+      "format": "pink-sheet-xlsx",
+      "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
+    },
+    "aluminum": {
+      "path": "raw/CMO-Historical-Data-Monthly.xlsx",
+      "format": "pink-sheet-xlsx",
+      "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
+    },
+    "lead": {
+      "path": "raw/CMO-Historical-Data-Monthly.xlsx",
+      "format": "pink-sheet-xlsx",
+      "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
+    },
+    "zinc": {
+      "path": "raw/CMO-Historical-Data-Monthly.xlsx",
+      "format": "pink-sheet-xlsx",
+      "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
+    }
+  }
+}
