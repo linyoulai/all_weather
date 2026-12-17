@@ -73,11 +73,14 @@ def backtest(market: MarketData) -> dict[str, list[PortfolioPoint]]:
             last = portfolios[strategy][-1]
             positions = {key: last.ending_weights[key] * growth[key] for key in TARGET_WEIGHTS}
             multiplier = math.fsum(positions.values())
+            nav = last.nav * multiplier
+            if not math.isfinite(nav) or nav <= 0:
+                raise DataError(f"{strategy}: invalid net asset value in {month:%Y-%m}")
             rebalance = month.month in scheduled
             weights = (TARGET_WEIGHTS.copy() if rebalance
                        else {key: value / multiplier for key, value in positions.items()})
             portfolios[strategy].append(
-                PortfolioPoint(last.nav * multiplier, multiplier - 1, rebalance, weights)
+                PortfolioPoint(nav, multiplier - 1, rebalance, weights)
             )
         previous = month
     return portfolios
@@ -152,8 +155,8 @@ def overlap(market: MarketData, asset: str) -> tuple[dict, list[dict]]:
         return record, []
 
     first, last = matched[0], matched[-1]
-    proxy_navs = [BASE * proxy[m] / proxy[first] for m in matched]
-    actual_navs = [BASE * actual[m].value / actual[first].value for m in matched]
+    proxy_navs = [BASE * (proxy[m] / proxy[first]) for m in matched]
+    actual_navs = [BASE * (actual[m].value / actual[first].value) for m in matched]
     rows = []
     proxy_returns = []
     actual_returns = []
@@ -170,8 +173,8 @@ def overlap(market: MarketData, asset: str) -> tuple[dict, list[dict]]:
         row = {
             "month_end": month, "actual_observation_date": a.observed if a else None,
             "proxy_level": p, "actual_level": a.value if a else None,
-            "proxy_nav": BASE * p / proxy[first] if p is not None else None,
-            "actual_nav": BASE * a.value / actual[first].value if a else None,
+            "proxy_nav": BASE * (p / proxy[first]) if p is not None else None,
+            "actual_nav": BASE * (a.value / actual[first].value) if a else None,
             "matched": both, "proxy_monthly_return": None, "actual_monthly_return": None,
             "monthly_return_error": None, "nav_gap": None,
         }

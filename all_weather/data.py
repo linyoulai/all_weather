@@ -6,12 +6,16 @@ import csv
 import hashlib
 import json
 import math
+import posixpath
+import re
 import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
+from xml.etree import ElementTree
+from zipfile import BadZipFile, ZipFile
 
 from .calendar import month_end
 
@@ -138,11 +142,61 @@ def pink_sheet_csv(path: Path, key: str) -> Iterator[Observation]:
             raise DataError(f"{path}:{line}: {exc}") from exc
 
 
+def pink_sheet_xlsx(path: Path, key: str) -> Iterator[Observation]:
+    if key not in COMMODITIES:
+        raise DataError(f"{key}: the Pink Sheet adapter supports {', '.join(COMMODITIES)}")
+    sheet_ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    rel_id = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+
+    def xml(book: ZipFile, filename: str):
+        return ElementTree.fromstring(book.read(filename))
+
+    def cell_text(cell, shared: list[str]) -> str:
+        tag = cell.get("t")
+        if tag == "inlineStr":
+            return "".join(node.text or "" for node in cell.iter(sheet_ns + "t")).strip()
+        value = cell.findtext(sheet_ns + "v", default="").strip()
+        return shared[int(value)].strip() if tag == "s" else value
+
+    try:
+        with ZipFile(path) as book:
+            workbook = xml(book, "xl/workbook.xml")
+            sheet = next(s for s in workbook.iter(sheet_ns + "sheet")
+                         if s.get("name", "").strip().casefold() == "monthly prices")
+            links = xml(book, "xl/_rels/workbook.xml.rels")
+            target = next(link.attrib["Target"] for link in links if link.get("Id") == sheet.attrib[rel_id])
+            filename = target.lstrip("/") if target.startswith("/") else posixpath.normpath("xl/" + target)
+            shared = []
+            if "xl/sharedStrings.xml" in book.namelist():
+                shared = ["".join(t.text or "" for t in item.iter(sheet_ns + "t"))
+                          for item in xml(book, "xl/sharedStrings.xml").iter(sheet_ns + "si")]
+            values = xml(book, filename)
+            column = None
+            for row in values.iter(sheet_ns + "row"):
+                cells = {cell.attrib["r"].rstrip("0123456789"): cell_text(cell, shared)
+                         for cell in row.iter(sheet_ns + "c")}
+                period = cells.get("A", "")
+                if re.fullmatch(r"\d{4}M\d{2}", period):
+                    if column is None:
+                        raise DataError(f"{path}: no {key} column in the Monthly Prices header")
+                    raw = cells.get(column, "")
+                    if raw not in ("", "..", "…"):
+                        day = month_end(datetime.strptime(period, "%YM%m").date())
+                        yield Observation(day, value_from(raw, key), None)
+                elif column is None:
+                    aliases = {"aluminum", "aluminium"} if key == "aluminum" else {key}
+                    column = next((col for col, label in cells.items()
+                                   if label.split() and label.split()[0].casefold() in aliases), None)
+    except (BadZipFile, ElementTree.ParseError, KeyError, IndexError, StopIteration) as exc:
+        raise DataError(f"{path}: invalid Pink Sheet workbook or missing Monthly Prices sheet") from exc
+
+
 ADAPTERS: dict[str, Callable[[Path, str], Iterator[Observation]]] = {
     "csv": canonical_csv,
     "fred": fred_csv,
     "nasdaq": nasdaq_csv,
     "pink-sheet": pink_sheet_csv,
+    "pink-sheet-xlsx": pink_sheet_xlsx,
 }
 
 
@@ -234,7 +288,10 @@ def freeze_snapshot(config_path: Path, destination: Path) -> None:
             if not isinstance(filename, str) or not filename.strip():
                 raise DataError(f"{key}: provide an input path")
             raw = config_path.parent / filename
+            raw_hash = file_hash(raw)
             points = checked(ADAPTERS[adapter](raw, key), key)
+            if file_hash(raw) != raw_hash:
+                raise DataError(f"{raw}: input changed during snapshot creation")
             out = work / f"{key}.csv"
             write_csv(out, OBSERVATION_COLUMNS, (
                 {"date": p.day, "value": p.value, "observation_date": p.observed}
@@ -243,7 +300,7 @@ def freeze_snapshot(config_path: Path, destination: Path) -> None:
             entries[key] = {
                 "file": out.name,
                 "sha256": file_hash(out),
-                "raw_sha256": file_hash(raw),
+                "raw_sha256": raw_hash,
                 "source": source.strip(),
                 "format": adapter,
                 "first_date": str(points[0].day),
@@ -270,4 +327,6 @@ def open_snapshot(directory: Path) -> Snapshot:
         if file_hash(source_file) != spec.get("sha256"):
             raise DataError(f"{source_file}: checksum mismatch")
         series[key] = checked(canonical_csv(source_file, key), key)
+        if file_hash(source_file) != spec["sha256"]:
+            raise DataError(f"{source_file}: snapshot changed while reading")
     return Snapshot(kind, series, entries, file_hash(path))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import date
 from statistics import fmean
@@ -40,6 +41,10 @@ class AssetPoint:
     scale_factor: float = 1.0
     anchor_date: date | None = None
     is_gap_fill: bool = False
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.level_cny) or self.level_cny <= 0:
+            raise DataError(f"{self.source}: calculated level must be positive and finite")
 
     @property
     def is_proxy(self) -> bool:
@@ -223,6 +228,8 @@ def metals_asset(months: list[date], proxy: dict[date, float],
 
 
 def monthly_market(snapshot: Snapshot, upper: date) -> MarketData:
+    if upper <= START:
+        raise DataError(f"cutoff {upper}: backtest needs at least two months from {START}")
     inputs = {
         key: monthly(snapshot.series.get(key, []))
         for key in ("ndx", "fx", "cba02551", "cba05201", "au9999", "imci", *COMMODITIES)
@@ -237,6 +244,10 @@ def monthly_market(snapshot: Snapshot, upper: date) -> MarketData:
     inputs["deposit"] = monthly_deposit(snapshot.series.get("deposit", []), months)
     proxies = {"bond": bond_proxy(inputs["deposit"]), "gold": gold_proxy(months, inputs),
                "metals": metals_proxy(months, inputs)}
+    for key, points in proxies.items():
+        for month, value in points.items():
+            if not math.isfinite(value) or value <= 0:
+                raise DataError(f"{key} proxy: invalid level in {month:%Y-%m}")
     assets = {
         "bond": bond_asset(months, proxies["bond"], inputs),
         "ndx": {

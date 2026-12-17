@@ -11,3 +11,6 @@ dependencies = ["matplotlib>=3.7,<4"]
 
 [project.scripts]
 all-weather = "all_weather.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["all_weather*"]
