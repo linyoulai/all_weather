@@ -262,6 +262,7 @@ class ModelTests(unittest.TestCase):
         with (outputs[0] / "performance.csv").open(encoding="utf-8") as stream:
             metrics = next(csv.DictReader(stream))
         self.assertEqual(len(rows), 492)
+        self.assertEqual(metrics["data_kind"], "synthetic")
         self.assertEqual(float(rows[0]["monthly_nav"]), 100)
         self.assertAlmostEqual(float(metrics["total_return"]), float(rows[-1]["monthly_nav"]) / 100 - 1)
         monthly_returns = [float(row["monthly_monthly_return"]) for row in rows[1:]]
@@ -278,6 +279,18 @@ class ModelTests(unittest.TestCase):
 
 
 class AnalysisTests(unittest.TestCase):
+    def test_nasdaq_dotcom_drawdown_uses_cny_month_end_quotes(self):
+        reference = Path(__file__).resolve().parents[1] / "data/reference/ndx_dotcom_monthly.csv"
+        with reference.open(encoding="utf-8", newline="") as stream:
+            observations = list(csv.DictReader(stream))
+        months = [date_(row["month_end"]) for row in observations]
+        self.assertEqual(months, month_range(date_("1999-12-31"), date_("2002-12-31")))
+        levels = [float(row["ndx_usd"]) * float(row["usd_cny"]) for row in observations]
+        metrics, _ = performance(months, levels, 0.0)
+        self.assertAlmostEqual(metrics["max_drawdown"], -0.8107277050068004)
+        self.assertEqual(metrics["deepest_peak"], date_("2000-03-31"))
+        self.assertEqual(metrics["deepest_trough"], date_("2002-09-30"))
+
     def test_rebalance_applies_after_realizing_growth(self):
         months = month_range(START, date_("1985-12-31"))
         assets = {

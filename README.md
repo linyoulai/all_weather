@@ -24,6 +24,10 @@ python3 -m all_weather run \
   --output out/demo-2020
 ```
 
+## 纳指 100 真实回撤核对
+
+互联网泡沫期间，纳指 100 按美元日收盘计算的最大回撤为 **82.90%**，从 2000-03-27 的 4,704.73 点跌至 2002-10-07 的 804.64 点。按本项目的人民币月末口径，在 1999 年 12 月至 2002 年 12 月的 37 个连续月末中，最大回撤为 **81.07%**，前高为 2000 年 3 月末，谷底为 2002 年 9 月末。将两个时点的指数和汇率相乘后，以 `(832.52 × 8.2774) / (4397.84 × 8.2787) - 1` 得到有符号回撤。演示报告中的 -31.87% 来自合成行情。 [逐月真实观测](data/reference/ndx_dotcom_monthly.csv) · [FRED 纳指 100 日收盘价](https://fred.stlouisfed.org/data/NASDAQ100) · [FRED 美元兑人民币日汇率](https://fred.stlouisfed.org/data/DEXCHUS) · [Nasdaq 历史研究](https://indexes.nasdaq.com/docs/NDX%20White%20Paper_Tracking%20Innovation%20in%20Large%20Cap%20Growth_2023-06.pdf#page=3)
+
 ## 真实行情接入
 
 [导入配置](data/historical.inputs.example.json)引用的路径相对于配置文件。把行情导出放入 `data/raw/`，或把配置中的路径改为已有的导出文件。配置中的来源说明会保存在快照和报告中。

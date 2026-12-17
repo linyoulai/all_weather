@@ -96,7 +96,7 @@ def markdown_report(path: Path, snapshot: Snapshot, market: MarketData, performa
     first, last = market.months[0], market.months[-1]
     lines = [f"# {title}", ""]
     if snapshot.kind == "synthetic":
-        lines.extend(["**所有行情与基准观测均为合成数据。表中的结果仅用于检查计算流程。**", ""])
+        lines.extend(["**这是合成数据演示。各标的的收益和回撤均由模拟行情计算。**", ""])
     lines.extend([
         f"区间为 {first:%Y-%m} 至 {last:%Y-%m}，共 {len(market.months)} 个月末。"
         f"初始净值为 100，交易成本为零，年化无风险利率为 {rate:.2%}。", "",
@@ -165,7 +165,7 @@ def generate(snapshot: Snapshot, cutoff: date, requested: str | None, annual_rat
     stats, events = [], []
     for key, values in navs.items():
         metrics, drawdowns = performance(market.months, values, annual_rate)
-        stats.append({"series": key, **metrics})
+        stats.append({"series": key, "data_kind": snapshot.kind, **metrics})
         events.extend({"series": key, **event.fields()} for event in drawdowns)
 
     with staged_directory(destination) as work:
