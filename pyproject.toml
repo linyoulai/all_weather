@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "all-weather-backtest"
+version = "0.1.0"
+description = "Reproducible monthly RMB portfolio backtest and proxy validation"
+requires-python = ">=3.10"
+dependencies = ["matplotlib>=3.7,<4"]
+
+[project.scripts]
+all-weather = "all_weather.cli:main"
