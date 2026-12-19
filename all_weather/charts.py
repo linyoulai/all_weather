@@ -22,7 +22,7 @@ NAV_LABELS = {
     **NAMES, "bond": "国开债（CBA05201）", "gold": "黄金（Au99.99）", "metals": "有色金属（IMCI）",
 }
 COLORS = {
-    "monthly": "#177266", "quarterly": "#426BA5", "annual": "#25263D", "buy_hold": "#784C78",
+    "monthly": "#D1495B", "quarterly": "#E07B39", "annual": "#25263D", "buy_hold": "#6A4C93",
     "bond": "#177266", "ndx": "#426BA5", "gold": "#AC642C", "metals": "#784C78",
 }
 ACTUAL = "#C1DDDA"
@@ -48,14 +48,8 @@ def axes_style(axes):
 
 
 def year_axis(axis):
-    locator = mdates.AutoDateLocator(minticks=4, maxticks=12)
-    axis.xaxis.set_major_locator(locator)
-    axis.xaxis.set_major_formatter(mdates.ConciseDateFormatter(
-        locator,
-        formats=["%Y年", "%m月", "%d日", "%H:%M", "%H:%M", "%S"],
-        zero_formats=["", "%Y年", "%m月", "%m月%d日", "%H:%M", "%H:%M"],
-        offset_formats=["", "%Y年", "%Y年%m月", "%Y年%m月%d日", "%Y年%m月%d日", "%Y年%m月%d日"],
-    ))
+    axis.xaxis.set_major_locator(mdates.YearLocator(5, month=1, day=1))
+    axis.xaxis.set_major_formatter(mdates.DateFormatter("%Y年"))
 
 
 def source_bands(axis, market):
@@ -89,41 +83,54 @@ def source_bands(axis, market):
 
 def nav_panel(axis, months, series, keys):
     for key in keys:
-        is_annual = key == "annual"
         axis.plot(months, series[key], label=NAV_LABELS[key], color=COLORS[key],
-                  linewidth=2.6 if is_annual else 1.7,
-                  linestyle="--" if key == "buy_hold" else "-",
-                  zorder=4 if is_annual else 3)
-    axis.set_yscale("log")
+                  linewidth=2.0, linestyle="--" if key == "buy_hold" else "-")
+    end_labels(axis, months, series, keys)
+    axis.set_ylabel("累计净值（人民币）")
     axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f}"))
-    axis.set_ylabel("累计净值（对数刻度）")
-    axis.legend(loc="upper left", ncols=2, frameon=False, fontsize=9)
+    axis.legend(loc="upper left", ncols=2, frameon=False, fontsize=8, handlelength=2.2)
+
+
+def end_labels(axis, months, series, keys):
+    last = months[-1]
+    ymin, ymax = axis.get_ylim()
+    step = max((ymax - ymin) * 0.06, 1e-9)
+    taken = []
+    for key in keys:
+        y = series[key][-1]
+        while any(abs(y - slot) < step for slot in taken):
+            y += step
+        taken.append(y)
+        if y != series[key][-1]:
+            axis.plot([last, last], [series[key][-1], y], color=COLORS[key],
+                      linewidth=0.6, alpha=0.4)
+        axis.text(last, y, f"  {NAV_LABELS[key]}", ha="left", va="center",
+                  fontsize=8, color=COLORS[key])
 
 
 @matplotlib.rc_context(CHART_STYLE)
 def cumulative(path, market, series, synthetic, *, include_all=False):
     if include_all:
-        panels = ((STRATEGIES, "四种组合策略"), (ASSETS, "四个标的"))
+        keys = (*STRATEGIES, *ASSETS)
         title = "四资产组合与标的净值"
-        figure_size = (13, 9)
     else:
-        panels = ((("annual", *ASSETS), ""),)
+        keys = ("annual", *ASSETS)
         title = "四个标的与年末再平衡净值"
-        figure_size = (13, 6.8)
     figure, axes = plt.subplots(
-        len(panels) + 1, 1, figsize=figure_size, sharex=True, layout="constrained",
-        gridspec_kw={"height_ratios": [2] * len(panels) + [0.62]},
+        2, 1, figsize=(13, 7.6), sharex=False, layout="constrained",
+        gridspec_kw={"height_ratios": [2.4, 0.6]},
     )
     figure.suptitle(title + ("  ·  合成数据演示" if synthetic else ""),
                     x=0.05, ha="left", fontsize=18, weight="bold", color="#162736")
     axes_style(axes)
-    for axis, (keys, label) in zip(axes[:-1], panels):
-        nav_panel(axis, market.months, series, keys)
-        subtitle = f"{label}  ·  " if label else ""
-        axis.set_title(f"{subtitle}人民币计价，起点为 100", loc="left", fontsize=10, color="#334155")
-    source = axes[-1]
-    source_bands(source, market)
-    year_axis(source)
+    nav_panel(axes[0], market.months, series, keys)
+    axes[0].set_title("人民币计价，起点为 100", loc="left", fontsize=10, color="#334155")
+    axes[0].margins(x=0)
+    span = market.months[-1] - market.months[0]
+    axes[0].set_xlim(market.months[0], market.months[-1] + span * 0.14)
+    year_axis(axes[0])
+    source_bands(axes[1], market)
+    year_axis(axes[1])
     figure.savefig(path, dpi=150)
     plt.close(figure)
 

@@ -2,6 +2,32 @@
 
 从 1985 年 1 月末起，回测 55% 国开债、30% 人民币纳指 100、7.5% 黄金和 7.5% 有色金属。以相同起始配置比较月末、季末、年末再平衡和买入后持有。输出包含累计净值、月度收益与权重、回撤修复以及代理和基准的重叠样本对照。
 
+## 回测结果（合成数据演示）
+
+> 下列图表来自确定性合成行情的演示回测，覆盖 1985 年 1 月至 2025 年 12 月共 492 个连续月末，起点归一为 100。真实行情回测待补齐[行情档案](#真实行情接入)后可用同一套程序重跑。完整数字见[演示报告](examples/demo/results/report.md)。
+
+### 四个标的与年末再平衡
+
+年末再平衡策略与四个标的同绘于一张图，线性刻度，各曲线颜色与图例一致、右端直接标注序列名；最下方色带标注各序列的数据来源（绿色为基准观测、紫色为历史代理、橙色为缺月补值）。
+
+![四个标的与年末再平衡净值](examples/demo/results/nav.png)
+
+### 四种策略与四个标的
+
+四种组合策略与四个标的同绘于一张图，线性刻度，买入后持有用虚线区分。
+
+![四资产组合与标的净值](examples/demo/results/nav_all.png)
+
+### 代理与基准对照
+
+在代理与真实行情重叠的月份，独立计算代理曲线并与基准对比，每组自上而下为累计净值和逐月收益差。
+
+![国开债代理对照](examples/demo/results/validation/bond.png)
+
+![黄金代理对照](examples/demo/results/validation/gold.png)
+
+![有色金属代理对照](examples/demo/results/validation/metals.png)
+
 ## 查看与复现
 
 [演示报告](examples/demo/results/report.md) 使用确定性的合成行情，覆盖 1985 年 1 月至 2025 年 12 月共 492 个连续月末。可查看[四个标的与年末再平衡净值图](examples/demo/results/nav.png)、[完整净值图](examples/demo/results/nav_all.png)、[输入快照](examples/demo/snapshot/manifest.json)和[月度结果](examples/demo/results/monthly.csv)。当前环境未能下载完整的真实行情档案，真实历史回测和三组实盘代理检验仍待取得下表所列输入。
