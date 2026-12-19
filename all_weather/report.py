@@ -104,14 +104,15 @@ def markdown_report(path: Path, snapshot: Snapshot, market: MarketData, performa
         "[逐月结果](monthly.csv) · [来源交接](handoffs.csv) · "
         "[绩效明细](performance.csv) · [所有水下期](drawdowns.csv) · [运行参数和快照指纹](run.json)", "",
         "## 收益与风险", "",
-        "| 标的或策略 | 总收益 | 年化收益 | 年化波动 | 夏普率 | 最大回撤 |",
-        "| --- | ---: | ---: | ---: | ---: | ---: |",
+        "| 标的或策略 | 总收益 | 年化收益 | 年化波动 | 夏普率 | 卡玛率 | 索提诺率 | 最大回撤 |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ])
     for row in performance_rows:
         percents = [number(row[key], as_percent=True)
                     for key in ("total_return", "cagr", "annual_volatility", "max_drawdown")]
         lines.append(f"| {LABELS[row['series']]} | {percents[0]} | {percents[1]} | {percents[2]} "
-                     f"| {number(row['sharpe'])} | {percents[3]} |")
+                     f"| {number(row['sharpe'])} | {number(row['calmar'])} | {number(row['sortino'])} "
+                     f"| {percents[3]} |")
     lines.extend([
         "", "## 回撤修复", "",
         "日期依次为前高、谷底、首次恢复前高的月份。月数依次从前高和谷底计至修复月，"

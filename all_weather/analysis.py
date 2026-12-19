@@ -114,6 +114,14 @@ def sample_std(values: list[float]) -> float | None:
     return stdev(values) if len(values) >= 2 else None
 
 
+def downside_deviation(returns: list[float], target: float) -> float | None:
+    """Root-mean-square of monthly shortfalls below the target return."""
+    downside = [min(r - target, 0.0) for r in returns]
+    if not downside:
+        return None
+    return math.sqrt(sum(d * d for d in downside) / len(downside))
+
+
 def performance(months: list[date], values: list[float], rate: float) -> tuple[dict, list[Drawdown]]:
     if not math.isfinite(rate) or rate <= -1:
         raise DataError("annual risk-free rate must be finite and greater than -1")
@@ -123,17 +131,24 @@ def performance(months: list[date], values: list[float], rate: float) -> tuple[d
     longest = max(events, key=lambda e: (e.duration, -e.depth), default=None)
     std = sample_std(returns)
     monthly_risk_free = math.expm1(math.log1p(rate) / 12)
+    cagr = (values[-1] / values[0]) ** (12 / len(returns)) - 1
+    max_drawdown = deepest.depth if deepest else 0.0
+    downside = downside_deviation(returns, monthly_risk_free)
+    excess = mean(returns) - monthly_risk_free
     metrics = {
         "start": months[0],
         "end": months[-1],
         "monthly_returns": len(returns),
         "risk_free_rate_annual": rate,
         "total_return": values[-1] / values[0] - 1,
-        "cagr": (values[-1] / values[0]) ** (12 / len(returns)) - 1,
+        "cagr": cagr,
         "annual_volatility": std * math.sqrt(12) if std is not None else None,
-        "sharpe": (mean(returns) - monthly_risk_free) / std * math.sqrt(12)
+        "sharpe": excess / std * math.sqrt(12)
         if std is not None and std > 1e-15 else None,
-        "max_drawdown": deepest.depth if deepest else 0.0,
+        "sortino": excess * 12 / (downside * math.sqrt(12))
+        if downside is not None and downside > 1e-15 else None,
+        "calmar": cagr / -max_drawdown if max_drawdown < -1e-15 else None,
+        "max_drawdown": max_drawdown,
     }
     for name, event in (("deepest", deepest), ("longest", longest)):
         fields = event.fields() if event else dict.fromkeys(EVENT_FIELDS)
