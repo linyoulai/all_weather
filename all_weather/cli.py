@@ -2,11 +2,12 @@
 
 import argparse
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from .calendar import cutoff_month
+from .calendar import cutoff_month, month_end, prior_month_end
+from .daily import NAMES, run_from_files
 from .data import freeze_snapshot, open_snapshot, staged_directory
 from .demo import DEMO_END, create_demo_snapshot
 from .report import generate
@@ -28,6 +29,13 @@ def parser() -> argparse.ArgumentParser:
 
     demo = commands.add_parser("demo", help="生成确定性的合成行情快照和示例报告")
     demo.add_argument("--output", type=Path, default=Path("out/demo"))
+
+    daily = commands.add_parser("daily", help="用真实日线计算组合日级最大回撤（混合日频）")
+    daily.add_argument("--ndx", type=Path, required=True, help="FRED 纳指 100 日线 CSV（observation_date,NASDAQ100）")
+    daily.add_argument("--pink", type=Path, required=True, help="世界银行 Pink Sheet 月均价工作簿 xlsx")
+    daily.add_argument("--deposit", type=Path, default=Path("data/reference/deposit.csv"))
+    daily.add_argument("--fx", type=float, default=8.28, help="美元兑人民币，缺省用盯住汇率 8.28")
+    daily.add_argument("--end", default="2025-12-31", help="回测截止日 YYYY-MM[-DD]")
     return root
 
 
@@ -45,6 +53,19 @@ def main(argv: list[str] | None = None) -> int:
                 snapshot = open_snapshot(work / "snapshot")
                 generate(snapshot, DEMO_END, str(DEMO_END), 0.0, work / "results")
             print(f"合成数据演示报告 {args.output / 'results' / 'report.md'}")
+            return 0
+        if args.command == "daily":
+            end = date.fromisoformat(args.end + "-01") if len(args.end) == 7 \
+                else date.fromisoformat(args.end)
+            end = min(end, prior_month_end(datetime.now(ZoneInfo("Asia/Shanghai")).date()))
+            result = run_from_files(args.ndx, args.pink, args.deposit, args.fx, month_end(end))
+            print(f"{'策略':<8}{'月末最大回撤':>12}{'日级最大回撤':>12}{'日级峰值':>12}{'日级谷底':>12}")
+            print("-" * 60)
+            for strategy in NAMES:
+                mdd = result["monthly"][strategy][1]
+                _, ddd, peak, trough = result["daily"][strategy]
+                print(f"{NAMES[strategy]:<8}{mdd:>11.2%}{ddd:>12.2%}"
+                      f"{peak.isoformat():>14}{trough.isoformat():>14}")
             return 0
         today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
         cutoff = cutoff_month(args.end, today)
