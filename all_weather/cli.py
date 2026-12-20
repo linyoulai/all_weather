@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from .calendar import cutoff_month, month_end, prior_month_end
 from .daily import NAMES, run_from_files
 from .data import freeze_snapshot, open_snapshot, staged_directory
+from .dca import DEFAULT_CONTRIBUTION, generate_dca
 from .demo import DEMO_END, create_demo_snapshot
 from .report import generate
 
@@ -27,6 +28,13 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--risk-free", type=float, default=0.0, help="年化无风险利率（小数，默认 0）")
     run.add_argument("--proxy-only", action="store_true", help="用历史输入全期计算国开债、黄金和有色金属代理")
     run.add_argument("--output", type=Path, default=Path("out/backtest"))
+
+    dca = commands.add_parser("dca", help="回测五种策略的一次投入和每日定投")
+    dca.add_argument("--snapshot", type=Path, required=True)
+    dca.add_argument("--ndx", type=Path, required=True, help="FRED 纳指 100 日线 CSV")
+    dca.add_argument("--end", metavar="YYYY-MM[-DD]", help="回测截止日，按最近完整月末取样")
+    dca.add_argument("--amount", type=float, default=DEFAULT_CONTRIBUTION, help="每交易日投入的人民币金额")
+    dca.add_argument("--output", type=Path, default=Path("out/daily-dca"))
 
     demo = commands.add_parser("demo", help="生成确定性的合成行情快照和示例报告")
     demo.add_argument("--output", type=Path, default=Path("out/demo"))
@@ -72,6 +80,10 @@ def main(argv: list[str] | None = None) -> int:
         today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
         cutoff = cutoff_month(args.end, today)
         snapshot = open_snapshot(args.snapshot)
+        if args.command == "dca":
+            market = generate_dca(snapshot, args.ndx, cutoff, args.output, args.amount)
+            print(f"每日定投回测 {market.days[0]} 至 {market.days[-1]}，报告 {args.output / 'report.md'}")
+            return 0
         market = generate(snapshot, cutoff, args.end, args.risk_free, args.output, proxy_only=args.proxy_only)
         kind = "合成数据" if snapshot.kind == "synthetic" else "历史数据"
         if market.proxy_only:

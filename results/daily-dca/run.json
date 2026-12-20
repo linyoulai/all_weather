@@ -1,0 +1,11 @@
+{
+  "daily_contribution_cny": 100.0,
+  "end": "2026-11-30",
+  "fx_source": "https://fred.stlouisfed.org/series/DEXCHUS",
+  "last_proxy_month": "2026-11-30",
+  "ndx_daily_sha256": "34e715042b6cfd79830a31615ac9b84e4074534f4c4fb27bd7f559430a72108d",
+  "ndx_source": "https://fred.stlouisfed.org/series/NASDAQ100",
+  "snapshot_sha256": "434b3f16774658d56b2a07679d4602bf621ad38a8eadafc96cca3615bf893284",
+  "start": "1986-01-02",
+  "trading_days": 10309
+}

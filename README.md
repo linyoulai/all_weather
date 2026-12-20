@@ -1,8 +1,14 @@
 # 人民币四资产组合回测
 
-从 1985 年 1 月末起，回测 55% 国开债、30% 人民币纳指 100、7.5% 黄金和 7.5% 有色金属，比较月末、季末、年末再平衡和买入后持有。另外比较 50% 人民币纳指 100 加 50% 国开债策略，每年 12 月末恢复 50/50 权重。输出包含累计净值、月度收益与权重、回撤修复以及代理和基准的重叠样本对照。
+回测 55% 国开债、30% 人民币纳指 100、7.5% 黄金和 7.5% 有色金属，比较月末、季末、年末再平衡和买入后持有。另外比较 50% 人民币纳指 100 加 50% 国开债策略，每年 12 月末恢复 50/50 权重。
 
-## 回测结果（1985 年至今）
+## 每日定投回测
+
+五种策略统一从 **1986 年 1 月 2 日**首个可用纳指日收盘开始，到 **2026 年 11 月 30 日**结束。每个纳指交易日按当日策略净值投入 100 元人民币，共投入 10,309 次，每个策略累计投入 1,030,900 元。纳指和美元兑人民币使用实际日度观测，国开债和商品沿用月度代理，美元资产按日折算。
+
+[每日定投报告](results/daily-dca/report.md) · [五种策略的中文收益率图](results/daily-dca/dca.png) · [逐日收益与持仓 CSV](results/daily-dca/daily.csv) · [绩效汇总 CSV](results/daily-dca/performance.csv)
+
+## 月末历史回测（含 1985 年）
 
 [全期回测报告](results/full-period/report.md)覆盖 **1985 年 1 月至 2026 年 11 月**，共 503 个连续月末。2026 年 11 月是当前快照覆盖的最近一个完整月末。纳指 100 和美元兑人民币使用实际观测。国开债、黄金和有色金属全期使用由实际存款基准利率和商品月均价计算的代理。 [历史输入快照](data/historical_snapshot/manifest.json) · [逐月净值及来源](results/full-period/monthly.csv) · [绩效 CSV](results/full-period/performance.csv)
 
@@ -36,9 +42,14 @@
 
 ```bash
 python3 -m pip install .
+mkdir -p data/raw
+curl -fL 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100&cosd=1986-01-02&coed=2026-12-18' -o data/raw/ndx_daily.csv
+python3 -m all_weather dca --snapshot data/historical_snapshot --ndx data/raw/ndx_daily.csv --end 2026-11 --output out/daily-dca
 python3 -m all_weather run --snapshot data/historical_snapshot --proxy-only --end 2026-11 --output out/full-period
 python3 -m unittest discover -s tests -v
 ```
+
+`dca` 可用 `--amount` 设定每个交易日投入的人民币金额。纳指日线从 FRED 下载，回测会逐月核对日线文件最后一笔收盘是否与历史快照一致。[FRED 纳指 100](https://fred.stlouisfed.org/series/NASDAQ100)
 
 `--proxy-only` 启用全期代理口径，并要求历史数据快照。普通 `run` 按原定月份接入国内基准，缺失必要序列时会报出数据缺口。`--end` 接受 `YYYY-MM` 或 `YYYY-MM-DD`，指定月中的某日取上一个月末。输出目录使用新路径，可用 `--risk-free` 指定年化无风险利率。
 

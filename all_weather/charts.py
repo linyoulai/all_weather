@@ -64,6 +64,31 @@ def year_axis(axis, endpoints=None):
     axis.xaxis.set_major_formatter(mdates.DateFormatter("%Y年"))
 
 
+def contributions_chart(path, days, lump_sums, contributions):
+    with plt.rc_context(CHART_STYLE):
+        fig, panels = plt.subplots(3, 2, figsize=(13, 9), sharex=True, sharey=True,
+                                   layout="constrained")
+        axes = list(panels.flat)
+        for axis, (key, strategy) in zip(axes, STRATEGIES.items()):
+            lump, = axis.plot(days, lump_sums[key], color="#426BA5", linewidth=1.3,
+                              label="一次投入")
+            dca, = axis.plot(days, contributions[key], color="#AE4C16", linewidth=1.5,
+                             label="每日定投")
+            axis.set_title(strategy.label, loc="left", color="#233348", fontsize=11)
+            axis.set_yscale("log")
+            axis.set_xlim(days[0], days[-1])
+            axis.tick_params(labelbottom=True)
+        axes_style(axes[:-1])
+        year_axis(axes[0], (days[0], days[-1]))
+        axes[0].set_yticks([0.25, 0.5, 1, 2, 5, 20, 100])
+        axes[0].yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value - 1:.0%}"))
+        axes[-1].axis("off")
+        axes[-1].legend(handles=[lump, dca], loc="center", frameon=False, fontsize=13)
+        fig.suptitle("五种策略累计收益率", fontsize=18, color="#233348")
+        fig.savefig(path, dpi=150, facecolor="white")
+        plt.close(fig)
+
+
 def source_bands(axis, market):
     first, last = market.months[0], market.months[-1]
     for lane, key in enumerate(HANDOFFS):

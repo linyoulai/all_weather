@@ -9,7 +9,7 @@ from statistics import StatisticsError, correlation, mean, stdev
 
 from .calendar import months_between
 from .data import DataError
-from .model import MarketData, TARGET_WEIGHTS
+from .model import AssetPoint, MarketData, TARGET_WEIGHTS
 
 BENCHMARKS = {"bond": "cba05201", "gold": "au9999", "metals": "imci"}
 BASE = 100.0
@@ -71,29 +71,31 @@ EVENT_FIELDS = (
 
 
 def backtest(market: MarketData) -> dict[str, list[PortfolioPoint]]:
-    first = market.months[0]
+    return portfolio_paths(market.months, market.assets, set(market.months))
+
+
+def portfolio_paths(days: list[date], assets: dict[str, dict[date, AssetPoint]],
+                    month_closes: set[date]) -> dict[str, list[PortfolioPoint]]:
     portfolios = {
         key: [PortfolioPoint(BASE, None, False, strategy.target_weights.copy())]
         for key, strategy in STRATEGIES.items()
     }
-    previous = first
-    for month in market.months[1:]:
-        growth = {key: points[month].level_cny / points[previous].level_cny
-                  for key, points in market.assets.items()}
+    for previous, day in zip(days, days[1:]):
+        growth = {key: points[day].level_cny / points[previous].level_cny
+                  for key, points in assets.items()}
         for key, strategy in STRATEGIES.items():
             last = portfolios[key][-1]
             positions = {asset: weight * growth[asset] for asset, weight in last.ending_weights.items()}
             multiplier = math.fsum(positions.values())
             nav = last.nav * multiplier
             if not math.isfinite(nav) or nav <= 0:
-                raise DataError(f"{key}: invalid net asset value in {month:%Y-%m}")
-            rebalance = month.month in strategy.rebalance_months
+                raise DataError(f"{key}: invalid net asset value on {day}")
+            rebalance = day in month_closes and day.month in strategy.rebalance_months
             weights = (strategy.target_weights.copy() if rebalance
                        else {asset: value / multiplier for asset, value in positions.items()})
             portfolios[key].append(
                 PortfolioPoint(nav, multiplier - 1, rebalance, weights)
             )
-        previous = month
     return portfolios
 
 
