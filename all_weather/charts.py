@@ -70,7 +70,6 @@ def contributions_chart(path, days, lump_sums, contributions, asset_returns):
         fig, panels = plt.subplots(3, 2, figsize=(13, 9), sharex=True, sharey=True,
                                    layout="constrained")
         axes = list(panels.flat)
-        comparison = None
         for axis, (key, strategy) in zip(axes, STRATEGIES.items()):
             lump, = axis.plot(days, [(value - 1) * 100 for value in lump_sums[key]],
                               color="#426BA5", linewidth=1.3, label="一次投入")
@@ -79,18 +78,20 @@ def contributions_chart(path, days, lump_sums, contributions, asset_returns):
             axis.set_title(strategy.label, loc="left", color="#233348", fontsize=11)
             axis.set_xlim(days[0], days[-1])
             axis.tick_params(labelbottom=True)
-            if key == "buy_hold":
-                comparison, = axis.plot(
-                    days, [(value - 1) * 100 for value in asset_returns["ndx"]],
-                    color="#177266", linewidth=1.5, label="纳指 100 买入并持有",
-                )
+        axis = axes[-1]
+        lump, = axis.plot(days, [(value - 1) * 100 for value in asset_returns["ndx"]],
+                          color="#426BA5", linewidth=1.3, label="一次买入纳指 100")
+        dca, = axis.plot(days, [(value - 1) * 100 for value in contributions["ndx"]],
+                         color="#AE4C16", linewidth=1.5, label="每日定投纳指 100")
+        axis.set_title("纳指 100", loc="left", color="#233348", fontsize=11)
+        axis.set_xlim(days[0], days[-1])
+        axis.tick_params(labelbottom=True)
         axes_style(axes[:-1])
         year_axis(axes[0], (days[0], days[-1]))
         axes[0].yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:.0f}%"))
         axes[0].set_ylabel("累计收益率")
-        axes[-1].axis("off")
-        axes[-1].legend(handles=[lump, dca, comparison], loc="center", frameon=False, fontsize=13)
-        fig.suptitle("五种策略累计收益率", fontsize=18, color="#233348")
+        axis.legend(handles=[lump, dca], loc="best", frameon=False, fontsize=11)
+        fig.suptitle("五种策略与纳指 100 累计收益率", fontsize=18, color="#233348")
         fig.savefig(path, dpi=150, facecolor="white")
         plt.close(fig)
 
