@@ -6,7 +6,9 @@
 
 五种策略统一从 **1986 年 1 月 2 日**首个可用纳指日收盘开始，到 **2026 年 11 月 30 日**结束。每个纳指交易日按当日策略净值投入 100 元人民币，共投入 10,309 次，每个策略累计投入 1,030,900 元。纳指和美元兑人民币使用实际日度观测，国开债和商品沿用月度代理，美元资产按日折算。
 
-[每日定投报告](results/daily-dca/report.md) · [五种策略的中文收益率图](results/daily-dca/dca.png) · [逐日收益与持仓 CSV](results/daily-dca/daily.csv) · [绩效汇总 CSV](results/daily-dca/performance.csv)
+![五种策略的累计收益率对比，蓝线为一次投入，橙线为每日定投](results/daily-dca/dca.png)
+
+[每日定投报告](results/daily-dca/report.md) · [逐日收益与持仓 CSV](results/daily-dca/daily.csv) · [绩效汇总 CSV](results/daily-dca/performance.csv)
 
 ## 月末历史回测（含 1985 年）
 
