@@ -1,0 +1,4 @@
+asset,benchmark,start,end,paired_months,monthly_returns,skipped_months,monthly_correlation,annual_tracking_error,proxy_total_return,actual_total_return,total_return_gap,proxy_max_drawdown,actual_max_drawdown
+bond,cba05201,,,0,0,,,,,,,,
+gold,au9999,,,0,0,,,,,,,,
+metals,imci,,,0,0,,,,,,,,

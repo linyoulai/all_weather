@@ -57,6 +57,7 @@ class MarketData:
     assets: dict[str, dict[date, AssetPoint]]
     proxies: dict[str, dict[date, float]]
     inputs: dict[str, dict[date, Observation]]
+    proxy_only: bool = False
 
     @property
     def proxy_only_assets(self) -> set[str]:
@@ -71,7 +72,7 @@ def require_month(points: dict, month: date, label: str):
         raise DataError(f"{label}: missing data for {month:%Y-%m}") from None
 
 
-def coverage_end(inputs: dict[str, dict[date, Observation]], upper: date) -> date:
+def coverage_end(inputs: dict[str, dict[date, Observation]], upper: date, *, proxy_only: bool = False) -> date:
     def last(key: str, first: date = START) -> date:
         points = inputs.get(key, {})
         final = max(points, default=date.min)
@@ -80,6 +81,8 @@ def coverage_end(inputs: dict[str, dict[date, Observation]], upper: date) -> dat
         return final
 
     bound = min(upper, last("ndx"), last("fx"))
+    if proxy_only:
+        return min(bound, *(last(key) for key in COMMODITIES))
     if bound >= BOND_TARGET:
         bound = min(bound, last("cba05201", BOND_TARGET))
     elif bound >= BOND_BRIDGE:
@@ -232,14 +235,16 @@ def metals_asset(months: list[date], proxy: dict[date, float],
     return result
 
 
-def monthly_market(snapshot: Snapshot, upper: date) -> MarketData:
+def monthly_market(snapshot: Snapshot, upper: date, *, proxy_only: bool = False) -> MarketData:
+    if proxy_only and snapshot.kind != "historical":
+        raise DataError("proxy-only backtest requires a historical snapshot")
     if upper <= START:
         raise DataError(f"cutoff {upper}: backtest needs at least two months from {START}")
     inputs = {
         key: monthly(snapshot.series.get(key, []))
         for key in ("ndx", "fx", "cba02551", "cba05201", "au9999", "imci", *COMMODITIES)
     }
-    end = coverage_end(inputs, upper)
+    end = coverage_end(inputs, upper, proxy_only=proxy_only)
     if end <= START:
         raise DataError(f"cutoff {end}: backtest needs at least two months from {START}")
     months = month_range(START, end)
@@ -253,14 +258,20 @@ def monthly_market(snapshot: Snapshot, upper: date) -> MarketData:
         for month, value in points.items():
             if not math.isfinite(value) or value <= 0:
                 raise DataError(f"{key} proxy: invalid level in {month:%Y-%m}")
-    assets = {
-        "bond": bond_asset(months, proxies["bond"], inputs),
-        "ndx": {
-            m: AssetPoint(inputs["ndx"][m].value * inputs["fx"][m].value, "ndx",
-                          inputs["ndx"][m].observed, inputs["ndx"][m].value, inputs["fx"][m].value)
-            for m in months
-        },
-        "gold": gold_asset(months, proxies["gold"], inputs["au9999"]),
-        "metals": metals_asset(months, proxies["metals"], inputs["imci"]),
+    if proxy_only:
+        legs = {}
+        for key, label in (("bond", "deposit_proxy"), ("gold", "gold_proxy"), ("metals", "metals_proxy")):
+            levels = [(m, require_month(proxies[key], m, label)) for m in months]
+            legs[key] = {m: AssetPoint(value, label, source_value=value) for m, value in levels}
+    else:
+        legs = {
+            "bond": bond_asset(months, proxies["bond"], inputs),
+            "gold": gold_asset(months, proxies["gold"], inputs["au9999"]),
+            "metals": metals_asset(months, proxies["metals"], inputs["imci"]),
+        }
+    legs["ndx"] = {
+        m: AssetPoint(inputs["ndx"][m].value * inputs["fx"][m].value, "ndx",
+                      inputs["ndx"][m].observed, inputs["ndx"][m].value, inputs["fx"][m].value)
+        for m in months
     }
-    return MarketData(months, assets, proxies, inputs)
+    return MarketData(months, {key: legs[key] for key in TARGET_WEIGHTS}, proxies, inputs, proxy_only)

@@ -234,6 +234,23 @@ class ModelTests(unittest.TestCase):
         limited = type(self.snapshot)(self.snapshot.kind, series, self.snapshot.sources, self.snapshot.sha256)
         self.assertEqual(monthly_market(limited, date_("2026-11-30")).months[-1], date_("2025-11-30"))
 
+    def test_full_period_proxy_backtest_uses_historical_inputs_and_keeps_strict_mode(self):
+        path = Path(__file__).resolve().parents[1] / "data/historical_snapshot"
+        snapshot = open_snapshot(path)
+        end = date_("2026-11-30")
+        with self.assertRaisesRegex(DataError, "cba05201"):
+            monthly_market(snapshot, end)
+        with self.assertRaisesRegex(DataError, "requires a historical snapshot"):
+            monthly_market(self.snapshot, end, proxy_only=True)
+
+        market = monthly_market(snapshot, date_("2027-01-31"), proxy_only=True)
+        self.assertEqual(market.months, month_range(START, end))
+        self.assertTrue(market.proxy_only)
+        self.assertEqual(market.proxy_only_assets, {"bond", "gold", "metals"})
+        self.assertAlmostEqual(market.assets["ndx"][end].level_cny, 27065.43 * 6.6522)
+        self.assertEqual(market.inputs["fx"][end].observed, end)
+        self.assertEqual(market.inputs["deposit"][end].observed, date_("2012-07-06"))
+
     def test_main_chart_draws_annual_strategy_and_four_assets(self):
         from all_weather.charts import cumulative
 

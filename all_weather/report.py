@@ -54,6 +54,8 @@ def monthly_rows(market: MarketData, portfolios: dict[str, list[PortfolioPoint]]
 
 
 def handoff_rows(market: MarketData):
+    if market.proxy_only:
+        return
     for month, asset, left, right in (
         (BOND_BRIDGE, "bond", "deposit_proxy", "cba02551"),
         (GOLD_SWITCH, "gold", "gold_proxy", "au9999"),
@@ -93,6 +95,8 @@ def event_description(row, name):
 def markdown_report(path: Path, snapshot: Snapshot, market: MarketData, performance_rows: list[dict],
                     validation_rows: list[dict], rate: float) -> None:
     title = "合成数据演示报告" if snapshot.kind == "synthetic" else "四资产组合历史回测"
+    if market.proxy_only:
+        title = "四资产组合历史回测（全期代理口径）"
     first, last = market.months[0], market.months[-1]
     lines = [f"# {title}", ""]
     labels = LABELS.copy()
@@ -100,6 +104,15 @@ def markdown_report(path: Path, snapshot: Snapshot, market: MarketData, performa
         labels.update({key: f"{LABELS[key]}代理" for key in market.proxy_only_assets})
     if snapshot.kind == "synthetic":
         lines.extend(["**这是合成数据演示。各标的的收益和回撤均由模拟行情计算。**", ""])
+    elif market.proxy_only:
+        lines.extend([
+            "**全期代理口径。纳指 100 和美元兑人民币使用实际观测。国开债、黄金和有色金属全期使用"
+            "由实际存款基准利率和商品月均价计算的代理。**",
+            "",
+            "原定的 CBA02551、CBA05201、Au99.99 和 IMCI 交接仍待相应行情档案。"
+            "黄金和有色代理对应国际现货，债券代理延用 2012 年 7 月的五年期基准利率 4.75%。",
+            "",
+        ])
     elif last < BOND_BRIDGE:
         lines.extend([
             "本期覆盖首次国内基准交接前的区间。纳指 100 和汇率来自历史观测，"
@@ -156,9 +169,9 @@ def markdown_report(path: Path, snapshot: Snapshot, market: MarketData, performa
                      f"| {number(row['annual_tracking_error'], as_percent=True)} | {totals} | {drawdowns} |")
     lines.extend([
         "", "## 历史结果的解读口径", "",
-        "国开债初始权重为 55%。2002 年 1 月前使用存款基准利率模拟债券，利率调整时点与"
+        f"国开债初始权重为 55%。{'全期' if market.proxy_only else '2002 年 1 月前'}使用存款基准利率模拟债券，利率调整时点与"
         "市场债券收益率的变化可能错位，利率不变的月份也会缺少市场波动。"
-        "早期组合的回撤深度、谷底月份和修复时长均对这些假设敏感。"
+        f"{'组合' if market.proxy_only else '早期组合'}的回撤深度、谷底月份和修复时长均对这些假设敏感。"
         "中国人民银行 2014 年 11 月起停止公布五年期基准利率，模型延用最后一次公布的五年期利率。"
         "纳指 100 采用价格指数。有色代理采用固定权重的国际现货价格，缺少期货换月损益与逐期持仓变化。", "",
     ])
@@ -166,10 +179,10 @@ def markdown_report(path: Path, snapshot: Snapshot, market: MarketData, performa
 
 
 def generate(snapshot: Snapshot, cutoff: date, requested: str | None, annual_rate: float,
-             destination: Path) -> MarketData:
+             destination: Path, *, proxy_only: bool = False) -> MarketData:
     from .charts import cumulative, validation
 
-    market = monthly_market(snapshot, cutoff)
+    market = monthly_market(snapshot, cutoff, proxy_only=proxy_only)
     portfolios = backtest(market)
     navs = {key: [p.nav for p in points] for key, points in portfolios.items()}
     for key, points in market.assets.items():
@@ -179,7 +192,8 @@ def generate(snapshot: Snapshot, cutoff: date, requested: str | None, annual_rat
     stats, events = [], []
     for key, values in navs.items():
         metrics, drawdowns = performance(market.months, values, annual_rate)
-        stats.append({"series": key, "data_kind": snapshot.kind, **metrics})
+        data_kind = "historical_proxy" if market.proxy_only else snapshot.kind
+        stats.append({"series": key, "data_kind": data_kind, **metrics})
         events.extend({"series": key, **event.fields()} for event in drawdowns)
 
     with staged_directory(destination) as work:
@@ -210,7 +224,10 @@ def generate(snapshot: Snapshot, cutoff: date, requested: str | None, annual_rat
             "transaction_cost": 0, "base_nav": BASE, "target_weights": TARGET_WEIGHTS,
             "proxy_metal_weights": METAL_WEIGHTS, "proxy_bond_terms": BOND_TERMS,
             "grams_per_troy_ounce": GRAMS_PER_TROY_OUNCE,
-            "handoffs": {key: {str(month): name for month, name in values} for key, values in HANDOFFS.items()},
+            "handoffs": {} if market.proxy_only else {
+                key: {str(month): name for month, name in values} for key, values in HANDOFFS.items()
+            },
+            **({"benchmark_mode": "proxy_only"} if market.proxy_only else {}),
             "snapshot_kind": snapshot.kind, "snapshot_sha256": snapshot.sha256,
             "snapshot_sources": snapshot.sources,
         })

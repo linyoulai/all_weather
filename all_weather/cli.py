@@ -25,6 +25,7 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--snapshot", type=Path, required=True)
     run.add_argument("--end", metavar="YYYY-MM[-DD]", help="回测截止日，按最近完整月末取样")
     run.add_argument("--risk-free", type=float, default=0.0, help="年化无风险利率（小数，默认 0）")
+    run.add_argument("--proxy-only", action="store_true", help="用历史输入全期计算国开债、黄金和有色金属代理")
     run.add_argument("--output", type=Path, default=Path("out/backtest"))
 
     demo = commands.add_parser("demo", help="生成确定性的合成行情快照和示例报告")
@@ -70,8 +71,10 @@ def main(argv: list[str] | None = None) -> int:
         today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
         cutoff = cutoff_month(args.end, today)
         snapshot = open_snapshot(args.snapshot)
-        market = generate(snapshot, cutoff, args.end, args.risk_free, args.output)
+        market = generate(snapshot, cutoff, args.end, args.risk_free, args.output, proxy_only=args.proxy_only)
         kind = "合成数据" if snapshot.kind == "synthetic" else "历史数据"
+        if market.proxy_only:
+            kind = "历史数据代理"
         print(f"{kind}回测 {market.months[0]} 至 {market.months[-1]}，报告 {args.output / 'report.md'}")
         return 0
     except (OSError, ValueError, ArithmeticError) as exc:

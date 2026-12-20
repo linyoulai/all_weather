@@ -1,5 +1,6 @@
 """Static plots for cumulative NAV, source coverage and proxy overlaps."""
 
+from datetime import date
 from pathlib import Path
 
 import matplotlib
@@ -47,7 +48,14 @@ def axes_style(axes):
         axis.set_axisbelow(True)
 
 
-def year_axis(axis):
+def year_axis(axis, endpoints=None):
+    if endpoints:
+        first, last = endpoints
+        middle = [date(year, 1, 1) for year in range((first.year // 5 + 1) * 5, last.year, 5)]
+        dates = [first, *middle, last]
+        labels = [f"{first:%Y年%m月}", *(f"{day:%Y年}" for day in middle), f"{last:%Y年%m月}"]
+        axis.set_xticks(dates, labels)
+        return
     axis.xaxis.set_major_locator(mdates.YearLocator(5, month=1, day=1))
     axis.xaxis.set_major_formatter(mdates.DateFormatter("%Y年"))
 
@@ -68,7 +76,7 @@ def source_bands(axis, market):
             stop = segments[i + 1][0] if i + 1 < len(segments) else next_month_end(last)
             axis.barh(lane, stop - start, left=start, height=0.55, color=color, linewidth=0)
         for switch, name in HANDOFFS[key]:
-            if first <= switch <= last:
+            if not market.proxy_only and first <= switch <= last:
                 axis.vlines(switch, lane - 0.32, lane + 0.32, color="#415C62", linewidth=1)
                 axis.annotate(f"{name}  {switch:%Y年%m月}", (switch, lane), xytext=(-5, 0),
                               textcoords="offset points", ha="right", va="center", fontsize=8,
@@ -119,7 +127,8 @@ def cumulative(path, market, series, synthetic, *, include_all=False):
         2, 1, figsize=(13, 7.6), sharex=False, layout="constrained",
         gridspec_kw={"height_ratios": [2.4, 0.6]},
     )
-    figure.suptitle(title + ("  ·  合成数据演示" if synthetic else ""),
+    suffix = "  ·  合成数据演示" if synthetic else "  ·  历史代理" if market.proxy_only else ""
+    figure.suptitle(title + suffix,
                     x=0.05, ha="left", fontsize=18, weight="bold", color="#162736")
     axes_style(axes)
     labels = NAV_LABELS.copy()
@@ -130,10 +139,11 @@ def cumulative(path, market, series, synthetic, *, include_all=False):
     axes[0].margins(x=0)
     span = market.months[-1] - market.months[0]
     axes[0].set_xlim(market.months[0], market.months[-1] + span * 0.14)
-    year_axis(axes[0])
+    endpoints = (market.months[0], market.months[-1]) if market.proxy_only else None
+    year_axis(axes[0], endpoints)
     source_bands(axes[1], market)
     axes[1].set_xlim(axes[0].get_xlim())
-    year_axis(axes[1])
+    year_axis(axes[1], endpoints)
     figure.savefig(path, dpi=150)
     plt.close(figure)
 
