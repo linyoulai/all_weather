@@ -90,15 +90,11 @@ python3 -m all_weather run --snapshot out/history-snapshot --output out/history
 
 ## Git 历史
 
-当前工作区的 `.git` 是只读挂载，项目的阶段提交保存在同目录的 `.git-local`。
+在项目目录使用标准 Git 命令。本地 `main` 跟踪 GitHub 的 `origin/main`。
 
 ```bash
-git --git-dir=.git-local status --short --branch
-git --git-dir=.git-local log --oneline
+git status --short --branch
+git log --oneline
 ```
 
-也可以从 [Git bundle](all-weather-history.bundle) 克隆出使用标准 `.git` 的副本。
-
-```bash
-git clone all-weather-history.bundle all-weather-copy
-```
+暂存要提交的文件后，运行 `git commit` 和 `git push`。
