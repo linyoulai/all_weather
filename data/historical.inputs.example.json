@@ -12,7 +12,7 @@
     },
     "ndx": {
       "path": "raw/ndx.csv",
-      "source": "Nasdaq-100 USD price index close, https://indexes.nasdaq.com/index/History/NDX"
+      "source": "Nasdaq-100 USD price index: 1985-01 Nasdaq base value https://indexes.nasdaq.com/docs/index_versions_ndx.pdf ; 1985-02 through 1985-10 SEC-filed month-end levels https://www.sec.gov/Archives/edgar/data/65100/000119312504148818/d424b5.htm ; 1985-11 and 1985-12 Yahoo Finance historical closes as reproduced at https://a55markets.com/ytd-roi/ndx100/1985 ; 1986 onward last available Nasdaq daily close from FRED https://fred.stlouisfed.org/data/NASDAQ100"
     },
     "cba02551": {
       "path": "raw/cba02551.csv",
@@ -31,27 +31,27 @@
       "source": "Shanghai Futures Exchange IMCI close, https://www.shfe.com.cn/eng/insights/Frontier/Index/"
     },
     "gold": {
-      "path": "raw/CMO-Historical-Data-Monthly.xlsx",
+      "path": "raw/pink_monthly.xlsx",
       "format": "pink-sheet-xlsx",
       "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
     },
     "copper": {
-      "path": "raw/CMO-Historical-Data-Monthly.xlsx",
+      "path": "raw/pink_monthly.xlsx",
       "format": "pink-sheet-xlsx",
       "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
     },
     "aluminum": {
-      "path": "raw/CMO-Historical-Data-Monthly.xlsx",
+      "path": "raw/pink_monthly.xlsx",
       "format": "pink-sheet-xlsx",
       "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
     },
     "lead": {
-      "path": "raw/CMO-Historical-Data-Monthly.xlsx",
+      "path": "raw/pink_monthly.xlsx",
       "format": "pink-sheet-xlsx",
       "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
     },
     "zinc": {
-      "path": "raw/CMO-Historical-Data-Monthly.xlsx",
+      "path": "raw/pink_monthly.xlsx",
       "format": "pink-sheet-xlsx",
       "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
     }

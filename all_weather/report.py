@@ -95,8 +95,17 @@ def markdown_report(path: Path, snapshot: Snapshot, market: MarketData, performa
     title = "合成数据演示报告" if snapshot.kind == "synthetic" else "四资产组合历史回测"
     first, last = market.months[0], market.months[-1]
     lines = [f"# {title}", ""]
+    labels = LABELS.copy()
+    if snapshot.kind == "historical":
+        labels.update({key: f"{LABELS[key]}代理" for key in market.proxy_only_assets})
     if snapshot.kind == "synthetic":
         lines.extend(["**这是合成数据演示。各标的的收益和回撤均由模拟行情计算。**", ""])
+    elif last < BOND_BRIDGE:
+        lines.extend([
+            "本期覆盖首次国内基准交接前的区间。纳指 100 和汇率来自历史观测，"
+            "国开债、黄金和有色金属使用需求约定的历史代理，输入为实际存款基准利率和商品月均价。",
+            "",
+        ])
     lines.extend([
         f"区间为 {first:%Y-%m} 至 {last:%Y-%m}，共 {len(market.months)} 个月末。"
         f"初始净值为 100，交易成本为零，年化无风险利率为 {rate:.2%}。", "",
@@ -110,7 +119,7 @@ def markdown_report(path: Path, snapshot: Snapshot, market: MarketData, performa
     for row in performance_rows:
         percents = [number(row[key], as_percent=True)
                     for key in ("total_return", "cagr", "annual_volatility", "max_drawdown")]
-        lines.append(f"| {LABELS[row['series']]} | {percents[0]} | {percents[1]} | {percents[2]} "
+        lines.append(f"| {labels[row['series']]} | {percents[0]} | {percents[1]} | {percents[2]} "
                      f"| {number(row['sharpe'])} | {number(row['calmar'])} | {number(row['sortino'])} "
                      f"| {percents[3]} |")
     lines.extend([
@@ -123,11 +132,15 @@ def markdown_report(path: Path, snapshot: Snapshot, market: MarketData, performa
     for row in performance_rows:
         deepest = event_description(row, "deepest")
         longest = event_description(row, "longest")
-        lines.append(f"| {LABELS[row['series']]} | {deepest} | {longest} |")
+        lines.append(f"| {labels[row['series']]} | {deepest} | {longest} |")
     lines.extend([
         "", "## 代理对照", "",
         "[对照汇总 CSV](validation/summary.csv)。累计收益和最大回撤使用共同观测月。"
         "收益相关性和跟踪误差只使用两个月末均成对的单月收益，跳过档案断点。", "",
+    ])
+    if not any(row["paired_months"] for row in validation_rows):
+        lines.extend(["本期的三个代理序列与各自基准均无成对观测。", ""])
+    lines.extend([
         "| 代理 | 对照区间 | 配对月末 / 月收益 | 相关性 | 年化跟踪误差 | 代理 / 基准累计收益 | 代理 / 基准最大回撤 |",
         "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
     ])

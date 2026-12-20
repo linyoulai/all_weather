@@ -58,6 +58,11 @@ class MarketData:
     proxies: dict[str, dict[date, float]]
     inputs: dict[str, dict[date, Observation]]
 
+    @property
+    def proxy_only_assets(self) -> set[str]:
+        return {key for key, points in self.assets.items()
+                if points and all(point.is_proxy for point in points.values())}
+
 
 def require_month(points: dict, month: date, label: str):
     try:

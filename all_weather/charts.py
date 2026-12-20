@@ -81,31 +81,30 @@ def source_bands(axis, market):
     axis.grid(False)
 
 
-def nav_panel(axis, months, series, keys):
+def nav_panel(axis, months, series, keys, labels):
     for key in keys:
-        axis.plot(months, series[key], label=NAV_LABELS[key], color=COLORS[key],
+        axis.plot(months, series[key], label=labels[key], color=COLORS[key],
                   linewidth=2.0, linestyle="--" if key == "buy_hold" else "-")
-    end_labels(axis, months, series, keys)
+    end_labels(axis, months, series, keys, labels)
     axis.set_ylabel("累计净值（人民币）")
     axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f}"))
     axis.legend(loc="upper left", ncols=2, frameon=False, fontsize=8, handlelength=2.2)
 
 
-def end_labels(axis, months, series, keys):
+def end_labels(axis, months, series, keys, labels):
     last = months[-1]
     ymin, ymax = axis.get_ylim()
-    step = max((ymax - ymin) * 0.06, 1e-9)
-    taken = []
-    for key in keys:
-        y = series[key][-1]
-        while any(abs(y - slot) < step for slot in taken):
-            y += step
-        taken.append(y)
-        if y != series[key][-1]:
-            axis.plot([last, last], [series[key][-1], y], color=COLORS[key],
-                      linewidth=0.6, alpha=0.4)
-        axis.text(last, y, f"  {NAV_LABELS[key]}", ha="left", va="center",
-                  fontsize=8, color=COLORS[key])
+    gap = (ymax - ymin) * 0.035
+    endpoints = sorted((series[key][-1], key) for key in keys)
+    positions = []
+    for value, _ in endpoints:
+        positions.append(max(value, positions[-1] + gap) if positions else value)
+    overflow = max(0, positions[-1] - (ymax - gap / 2))
+    text_x = last + (last - months[0]) * 0.026
+    for (value, key), y in zip(endpoints, positions):
+        axis.annotate(labels[key], xy=(last, value), xytext=(text_x, y - overflow),
+                      ha="left", va="center", fontsize=8, color=COLORS[key],
+                      arrowprops={"arrowstyle": "-", "color": COLORS[key], "lw": 0.7, "alpha": 0.55})
 
 
 @matplotlib.rc_context(CHART_STYLE)
@@ -123,13 +122,17 @@ def cumulative(path, market, series, synthetic, *, include_all=False):
     figure.suptitle(title + ("  ·  合成数据演示" if synthetic else ""),
                     x=0.05, ha="left", fontsize=18, weight="bold", color="#162736")
     axes_style(axes)
-    nav_panel(axes[0], market.months, series, keys)
+    labels = NAV_LABELS.copy()
+    if not synthetic:
+        labels.update({key: f"{NAMES[key]}代理" for key in market.proxy_only_assets})
+    nav_panel(axes[0], market.months, series, keys, labels)
     axes[0].set_title("人民币计价，起点为 100", loc="left", fontsize=10, color="#334155")
     axes[0].margins(x=0)
     span = market.months[-1] - market.months[0]
     axes[0].set_xlim(market.months[0], market.months[-1] + span * 0.14)
     year_axis(axes[0])
     source_bands(axes[1], market)
+    axes[1].set_xlim(axes[0].get_xlim())
     year_axis(axes[1])
     figure.savefig(path, dpi=150)
     plt.close(figure)

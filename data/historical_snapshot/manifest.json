@@ -1,0 +1,86 @@
+{
+  "kind": "historical",
+  "schema_version": 1,
+  "series": {
+    "aluminum": {
+      "file": "aluminum.csv",
+      "first_date": "1960-01-31",
+      "format": "pink-sheet-xlsx",
+      "last_date": "2026-11-30",
+      "observations": 803,
+      "raw_sha256": "d7a0549513bec7dc4e3d86973f9ff723082cfd045b2c4a3283b6a4088ecc4e14",
+      "sha256": "c64655e52aebc9dc95b686d97903e2f9828af8216449caa37fdb137b3b904a5f",
+      "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
+    },
+    "copper": {
+      "file": "copper.csv",
+      "first_date": "1960-01-31",
+      "format": "pink-sheet-xlsx",
+      "last_date": "2026-11-30",
+      "observations": 803,
+      "raw_sha256": "d7a0549513bec7dc4e3d86973f9ff723082cfd045b2c4a3283b6a4088ecc4e14",
+      "sha256": "77b86d35c13132a6b53fb7d025df0ba5fc3a467431b588b864fcf882ce99e129",
+      "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
+    },
+    "deposit": {
+      "file": "deposit.csv",
+      "first_date": "1982-04-01",
+      "format": "csv",
+      "last_date": "2012-07-06",
+      "observations": 37,
+      "raw_sha256": "6045500467014df9c3346f2720926f5f090b80664baad6ebdf86a5d1d8fa916e",
+      "sha256": "462274833cbe09d65f247ced5f552a38a4513e83620ee12c083a2c89edc23b06",
+      "source": "World Bank historical rate table through 1989 and PBOC Table 2-5 from 1990; see README data sources"
+    },
+    "fx": {
+      "file": "fx.csv",
+      "first_date": "1985-01-02",
+      "format": "fred",
+      "last_date": "2026-11-30",
+      "observations": 10456,
+      "raw_sha256": "006324b0061011d2100702be7596d93756e929d8afb16bf48f69af15755d8c2e",
+      "sha256": "e7382440dfdfa2e9694357ceb4e65a5a0fe273a03b0ca89aae369b64ad0531d0",
+      "source": "Federal Reserve Board via FRED, DEXCHUS daily USD/CNY, https://fred.stlouisfed.org/series/DEXCHUS"
+    },
+    "gold": {
+      "file": "gold.csv",
+      "first_date": "1960-01-31",
+      "format": "pink-sheet-xlsx",
+      "last_date": "2026-11-30",
+      "observations": 803,
+      "raw_sha256": "d7a0549513bec7dc4e3d86973f9ff723082cfd045b2c4a3283b6a4088ecc4e14",
+      "sha256": "6b17720a7c646a6bfc0d860b5dcc5766bd7b621166b28bf3b23b87d8fe95a6e7",
+      "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
+    },
+    "lead": {
+      "file": "lead.csv",
+      "first_date": "1960-01-31",
+      "format": "pink-sheet-xlsx",
+      "last_date": "2026-11-30",
+      "observations": 803,
+      "raw_sha256": "d7a0549513bec7dc4e3d86973f9ff723082cfd045b2c4a3283b6a4088ecc4e14",
+      "sha256": "1d293edb5bd89b39f405cb95ae160a4ccd6f61e6ab337cb78a5c763c202d2834",
+      "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
+    },
+    "ndx": {
+      "file": "ndx.csv",
+      "first_date": "1985-01-31",
+      "format": "csv",
+      "last_date": "2026-11-30",
+      "observations": 503,
+      "raw_sha256": "ecc485510ef13c04ec3a212638cfbdae7524283dbbda154ba74cf63bcba54378",
+      "sha256": "ecc485510ef13c04ec3a212638cfbdae7524283dbbda154ba74cf63bcba54378",
+      "source": "Nasdaq-100 USD price index: 1985-01 Nasdaq base value https://indexes.nasdaq.com/docs/index_versions_ndx.pdf ; 1985-02 through 1985-10 SEC-filed month-end levels https://www.sec.gov/Archives/edgar/data/65100/000119312504148818/d424b5.htm ; 1985-11 and 1985-12 Yahoo Finance historical closes as reproduced at https://a55markets.com/ytd-roi/ndx100/1985 ; 1986 onward last available Nasdaq daily close from FRED https://fred.stlouisfed.org/data/NASDAQ100"
+    },
+    "zinc": {
+      "file": "zinc.csv",
+      "first_date": "1960-01-31",
+      "format": "pink-sheet-xlsx",
+      "last_date": "2026-11-30",
+      "observations": 803,
+      "raw_sha256": "d7a0549513bec7dc4e3d86973f9ff723082cfd045b2c4a3283b6a4088ecc4e14",
+      "sha256": "89235a9a1cbe7be33f09b080bfa207dd5b769655df8f442bcda07c9aa7a4c7d6",
+      "source": "World Bank Pink Sheet monthly prices, https://www.worldbank.org/en/research/commodity-markets"
+    }
+  }
+}
