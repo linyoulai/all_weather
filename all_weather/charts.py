@@ -76,12 +76,10 @@ def contributions_chart(path, days, lump_sums, contributions):
             dca, = axis.plot(days, contributions[key], color="#AE4C16", linewidth=1.5,
                              label="每日定投")
             axis.set_title(strategy.label, loc="left", color="#233348", fontsize=11)
-            axis.set_yscale("log")
             axis.set_xlim(days[0], days[-1])
             axis.tick_params(labelbottom=True)
         axes_style(axes[:-1])
         year_axis(axes[0], (days[0], days[-1]))
-        axes[0].set_yticks([0.25, 0.5, 1, 2, 5, 20, 100])
         axes[0].yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value - 1:.0%}"))
         axes[-1].axis("off")
         axes[-1].legend(handles=[lump, dca], loc="center", frameon=False, fontsize=13)
@@ -96,16 +94,10 @@ def annual_comparison(path, days, lump_sums, contributions):
     annual_labels = {"annual": "四资产年末再平衡", "annual_ndx_bond": NAV_LABELS["annual_ndx_bond"]}
     for key in ASSETS:
         axis.plot(days, lump_sums[key], color=COLORS[key], linewidth=1.15, label=PROXY_LABELS[key])
-    axis.plot(days, contributions["ndx"], color=COLORS["ndx"], linewidth=1.65,
-              linestyle="--", label="纳指 100（每日定投）")
     for key, label in annual_labels.items():
         axis.plot(days, lump_sums[key], color=COLORS[key], linewidth=1.65, label=f"{label}（一次投入）")
-        axis.plot(days, contributions[key], color=COLORS[key], linewidth=1.65, linestyle="--",
-                  label=f"{label}（每日定投）")
 
     axes_style([axis])
-    axis.set_yscale("log")
-    axis.set_yticks([0.5, 1, 2, 5, 20, 100, 500])
     axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value - 1:,.0%}"))
     axis.set_ylabel("累计收益率", color="#334155")
     axis.set_xlim(days[0], days[-1])
