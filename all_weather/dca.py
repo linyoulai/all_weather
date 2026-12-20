@@ -203,7 +203,7 @@ def generate_dca(snapshot: Snapshot, ndx_file: Path, cutoff: date, destination: 
             "snapshot_sha256": snapshot.sha256, "ndx_daily_sha256": ndx_hash,
             "ndx_source": NDX_SOURCE, "fx_source": FX_SOURCE,
         })
-        contributions_chart(output / "dca.png", days, lump_sums, contributions)
+        contributions_chart(output / "dca.png", days, lump_sums, contributions, lump_sums)
         annual_comparison(output / "nav.png", days, lump_sums, contributions)
         (output / "report.md").write_text(f"""# 五种策略与纳指 100 的每日定投回测
 
