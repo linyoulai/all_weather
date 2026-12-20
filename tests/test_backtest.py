@@ -251,11 +251,12 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(market.inputs["fx"][end].observed, end)
         self.assertEqual(market.inputs["deposit"][end].observed, date_("2012-07-06"))
 
-    def test_main_chart_draws_annual_strategy_and_four_assets(self):
+    def test_main_chart_draws_both_annual_strategies_and_four_assets(self):
         from all_weather.charts import cumulative
 
         expected = {
-            "annual": "年末再平衡", "bond": "国开债（CBA05201）", "ndx": "纳指 100（人民币）",
+            "annual": "年末再平衡", "annual_ndx_bond": "纳指 / 国开债 50/50",
+            "bond": "国开债（CBA05201）", "ndx": "纳指 100（人民币）",
             "gold": "黄金（Au99.99）", "metals": "有色金属（IMCI）",
         }
         series = {name: [100, 100 + i] for i, name in enumerate(expected, start=1)}
@@ -277,7 +278,18 @@ class ModelTests(unittest.TestCase):
         with (outputs[0] / "monthly.csv").open(encoding="utf-8") as stream:
             rows = list(csv.DictReader(stream))
         with (outputs[0] / "performance.csv").open(encoding="utf-8") as stream:
-            metrics = next(csv.DictReader(stream))
+            all_metrics = {row["series"]: row for row in csv.DictReader(stream)}
+        metrics = all_metrics["monthly"]
+        self.assertEqual(len(all_metrics), 9)
+        mix = all_metrics["annual_ndx_bond"]
+        mix_nav = [float(row["annual_ndx_bond_nav"]) for row in rows]
+        self.assertEqual(mix_nav[0], 100)
+        self.assertAlmostEqual(float(mix["total_return"]), mix_nav[-1] / 100 - 1)
+        self.assertTrue(all(float(row[f"annual_ndx_bond_end_weight_{asset}"]) == 0
+                            for row in rows for asset in ("gold", "metals")))
+        metadata = json.loads((outputs[0] / "run.json").read_text(encoding="utf-8"))
+        self.assertEqual(metadata["strategies"]["annual_ndx_bond"],
+                         {"target_weights": {"bond": 0.5, "ndx": 0.5}, "rebalance_months": [12]})
         self.assertEqual(len(rows), 492)
         self.assertEqual(metrics["data_kind"], "synthetic")
         self.assertEqual(float(rows[0]["monthly_nav"]), 100)
@@ -329,6 +341,20 @@ class AnalysisTests(unittest.TestCase):
             ("annual", [12]), ("buy_hold", []),
         ):
             self.assertEqual([m.month for m, p in zip(months, runs[strategy]) if p.rebalanced], expected)
+
+    def test_equal_weight_stock_bond_strategy_rebalances_after_december_return(self):
+        months = month_range(date_("1985-10-31"), date_("1986-01-31"))
+        levels = {"bond": [100, 100, 100, 110], "ndx": [100, 200, 300, 150],
+                  "gold": [100, 200, 400, 800], "metals": [100, 50, 25, 12.5]}
+        assets = {key: {month: AssetPoint(value, key) for month, value in zip(months, values)}
+                  for key, values in levels.items()}
+        run = backtest(MarketData(months, assets, {}, {}))["annual_ndx_bond"]
+        self.assertEqual(run[0].ending_weights, {"bond": 0.5, "ndx": 0.5})
+        self.assertAlmostEqual(run[1].ending_weights["ndx"], 2 / 3)
+        self.assertEqual(run[2].ending_weights, {"bond": 0.5, "ndx": 0.5})
+        self.assertEqual([point.rebalanced for point in run], [False, False, True, False])
+        for point, expected in zip(run, [100, 150, 200, 160]):
+            self.assertAlmostEqual(point.nav, expected)
 
     def test_deepest_longest_and_open_events(self):
         months = month_range(START, date_("1985-10-31"))

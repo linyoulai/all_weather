@@ -12,25 +12,27 @@ import matplotlib.font_manager as fonts
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter, PercentFormatter
 
+from .analysis import STRATEGIES
 from .calendar import next_month_end, prior_month_end
 from .model import HANDOFFS
 
 NAMES = {
-    "monthly": "月末再平衡", "quarterly": "季末再平衡", "annual": "年末再平衡", "buy_hold": "买入后持有",
     "bond": "国开债", "ndx": "纳指 100（人民币）", "gold": "黄金", "metals": "有色金属",
 }
 NAV_LABELS = {
+    **{key: strategy.label for key, strategy in STRATEGIES.items()},
     **NAMES, "bond": "国开债（CBA05201）", "gold": "黄金（Au99.99）", "metals": "有色金属（IMCI）",
+    "annual_ndx_bond": "纳指 / 国开债 50/50",
 }
 COLORS = {
     "monthly": "#D1495B", "quarterly": "#E07B39", "annual": "#25263D", "buy_hold": "#6A4C93",
+    "annual_ndx_bond": "#007E8A",
     "bond": "#177266", "ndx": "#426BA5", "gold": "#AC642C", "metals": "#784C78",
 }
 ACTUAL = "#C1DDDA"
 PROXY = "#D7CBEB"
 GAP = "#BC8135"
 ASSETS = ("bond", "ndx", "gold", "metals")
-STRATEGIES = ("monthly", "quarterly", "annual", "buy_hold")
 
 CHINESE_FONT = Path(__file__).with_name("fonts") / "DroidSansFallbackSubset.ttf"
 fonts.fontManager.addfont(CHINESE_FONT)
@@ -51,7 +53,9 @@ def axes_style(axes):
 def year_axis(axis, endpoints=None):
     if endpoints:
         first, last = endpoints
-        middle = [date(year, 1, 1) for year in range((first.year // 5 + 1) * 5, last.year, 5)]
+        ticks = [date(year, 1, 1) for year in range((first.year // 5 + 1) * 5, last.year, 5)]
+        final_label_space = (last - first) * 0.06
+        middle = [day for day in ticks if last - day >= final_label_space]
         dates = [first, *middle, last]
         labels = [f"{first:%Y年%m月}", *(f"{day:%Y年}" for day in middle), f"{last:%Y年%m月}"]
         axis.set_xticks(dates, labels)
@@ -121,8 +125,8 @@ def cumulative(path, market, series, synthetic, *, include_all=False):
         keys = (*STRATEGIES, *ASSETS)
         title = "四资产组合与标的净值"
     else:
-        keys = ("annual", *ASSETS)
-        title = "四个标的与年末再平衡净值"
+        keys = ("annual", "annual_ndx_bond", *ASSETS)
+        title = "四个标的与年末再平衡组合净值"
     figure, axes = plt.subplots(
         2, 1, figsize=(13, 7.6), sharex=False, layout="constrained",
         gridspec_kw={"height_ratios": [2.4, 0.6]},

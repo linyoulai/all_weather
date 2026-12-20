@@ -6,15 +6,17 @@ from datetime import date
 from itertools import chain
 from pathlib import Path
 
-from .analysis import BASE, BENCHMARKS, EVENT_FIELDS, PortfolioPoint, backtest, overlap, performance, relative_returns
+from .analysis import (
+    BASE, BENCHMARKS, EVENT_FIELDS, STRATEGIES, PortfolioPoint, backtest, overlap, performance, relative_returns,
+)
 from .data import COMMODITIES, Snapshot, staged_directory, write_csv, write_json
 from .model import (
     BOND_BRIDGE, BOND_TARGET, BOND_TERMS, GOLD_SWITCH, GRAMS_PER_TROY_OUNCE, HANDOFFS,
     METAL_SWITCH, METAL_WEIGHTS, TARGET_WEIGHTS, MarketData, monthly_market,
 )
 
-LABELS = {"monthly": "月末再平衡", "quarterly": "季末再平衡", "annual": "年末再平衡",
-          "buy_hold": "买入后持有", "bond": "国开债", "ndx": "纳指 100（人民币）",
+LABELS = {**{key: strategy.label for key, strategy in STRATEGIES.items()},
+          "bond": "国开债", "ndx": "纳指 100（人民币）",
           "gold": "黄金", "metals": "有色金属"}
 
 VALIDATION_FIELDS = (
@@ -48,8 +50,8 @@ def monthly_rows(market: MarketData, portfolios: dict[str, list[PortfolioPoint]]
             row[f"{key}_nav"] = p.nav
             row[f"{key}_monthly_return"] = p.monthly_return
             row[f"{key}_rebalanced"] = p.rebalanced
-            for asset, weight in p.ending_weights.items():
-                row[f"{key}_end_weight_{asset}"] = weight
+            for asset in TARGET_WEIGHTS:
+                row[f"{key}_end_weight_{asset}"] = p.ending_weights.get(asset, 0.0)
         yield row
 
 
@@ -122,7 +124,8 @@ def markdown_report(path: Path, snapshot: Snapshot, market: MarketData, performa
     lines.extend([
         f"区间为 {first:%Y-%m} 至 {last:%Y-%m}，共 {len(market.months)} 个月末。"
         f"初始净值为 100，交易成本为零，年化无风险利率为 {rate:.2%}。", "",
-        "[四个标的与年末再平衡净值图](nav.png) · [完整净值图](nav_all.png) · "
+        "纳指 100 / 国开债 50/50 策略按 50% 人民币纳指 100 和 50% 国开债建仓，每年 12 月末恢复目标权重。", "",
+        "[四个标的与两种年末再平衡净值图](nav.png) · [完整净值图](nav_all.png) · "
         "[逐月结果](monthly.csv) · [来源交接](handoffs.csv) · "
         "[绩效明细](performance.csv) · [所有水下期](drawdowns.csv) · [运行参数和快照指纹](run.json)", "",
         "## 收益与风险", "",
@@ -169,7 +172,7 @@ def markdown_report(path: Path, snapshot: Snapshot, market: MarketData, performa
                      f"| {number(row['annual_tracking_error'], as_percent=True)} | {totals} | {drawdowns} |")
     lines.extend([
         "", "## 历史结果的解读口径", "",
-        f"国开债初始权重为 55%。{'全期' if market.proxy_only else '2002 年 1 月前'}使用存款基准利率模拟债券，利率调整时点与"
+        f"四资产策略中国开债初始权重为 55%。{'全期' if market.proxy_only else '2002 年 1 月前'}使用存款基准利率模拟债券，利率调整时点与"
         "市场债券收益率的变化可能错位，利率不变的月份也会缺少市场波动。"
         f"{'组合' if market.proxy_only else '早期组合'}的回撤深度、谷底月份和修复时长均对这些假设敏感。"
         "中国人民银行 2014 年 11 月起停止公布五年期基准利率，模型延用最后一次公布的五年期利率。"
@@ -222,6 +225,11 @@ def generate(snapshot: Snapshot, cutoff: date, requested: str | None, annual_rat
             "requested_cutoff": requested, "complete_month_limit": str(cutoff),
             "month_ends": len(market.months), "risk_free_rate_annual": annual_rate,
             "transaction_cost": 0, "base_nav": BASE, "target_weights": TARGET_WEIGHTS,
+            "strategies": {
+                key: {"target_weights": strategy.target_weights,
+                      "rebalance_months": sorted(strategy.rebalance_months)}
+                for key, strategy in STRATEGIES.items()
+            },
             "proxy_metal_weights": METAL_WEIGHTS, "proxy_bond_terms": BOND_TERMS,
             "grams_per_troy_ounce": GRAMS_PER_TROY_OUNCE,
             "handoffs": {} if market.proxy_only else {

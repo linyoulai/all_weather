@@ -58,6 +58,21 @@ class DailyDrawdownTests(unittest.TestCase):
         # buy-and-hold once ndx has drifted up and then crashes.
         self.assertGreater(monthly[1], buy_hold[1])
 
+    def test_equal_weight_stock_bond_strategy_has_the_same_month_end_nav(self):
+        months = [date(2000, 10, 31), date(2000, 11, 30), date(2000, 12, 31), date(2001, 1, 31)]
+        ndx = dict(zip(months, [100, 200, 300, 150]))
+        trough = date(2001, 1, 10)
+        bond = dict(zip(months, [100, 100, 100, 110]))
+        commodities = dict(zip(months, [100, 200, 400, 800]))
+        daily = daily_max_drawdowns([*ndx.items(), (trough, 90)], months, bond,
+                                    commodities, commodities)["annual_ndx_bond"]
+        monthly = monthly_max_drawdowns(months, ndx, bond, commodities, commodities)["annual_ndx_bond"]
+        self.assertAlmostEqual(daily[0], 160)
+        self.assertAlmostEqual(monthly[0], 160)
+        self.assertAlmostEqual(daily[1], -0.35)
+        self.assertAlmostEqual(monthly[1], -0.20)
+        self.assertEqual(daily[2:], (months[2], trough))
+
     def test_proxy_levels_require_a_rate_and_prices(self):
         months = [date(2000, 3, 31), date(2000, 4, 30)]
         deposits = {date(1999, 6, 10): 0.0288}

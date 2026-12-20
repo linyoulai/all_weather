@@ -65,8 +65,9 @@ def main(argv: list[str] | None = None) -> int:
             for strategy in NAMES:
                 mdd = result["monthly"][strategy][1]
                 _, ddd, peak, trough = result["daily"][strategy]
+                trough_label = trough.isoformat() if trough else "—"
                 print(f"{NAMES[strategy]:<8}{mdd:>11.2%}{ddd:>12.2%}"
-                      f"{peak.isoformat():>14}{trough.isoformat():>14}")
+                      f"{peak.isoformat():>14}{trough_label:>14}")
             return 0
         today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
         cutoff = cutoff_month(args.end, today)

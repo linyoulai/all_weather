@@ -11,14 +11,25 @@ from .calendar import months_between
 from .data import DataError
 from .model import MarketData, TARGET_WEIGHTS
 
-REBALANCE_MONTHS = {
-    "monthly": frozenset(range(1, 13)),
-    "quarterly": frozenset((3, 6, 9, 12)),
-    "annual": frozenset((12,)),
-    "buy_hold": frozenset(),
-}
 BENCHMARKS = {"bond": "cba05201", "gold": "au9999", "metals": "imci"}
 BASE = 100.0
+
+
+@dataclass(frozen=True)
+class Strategy:
+    label: str
+    target_weights: dict[str, float]
+    rebalance_months: frozenset[int]
+
+
+STRATEGIES = {
+    "monthly": Strategy("月末再平衡", TARGET_WEIGHTS, frozenset(range(1, 13))),
+    "quarterly": Strategy("季末再平衡", TARGET_WEIGHTS, frozenset((3, 6, 9, 12))),
+    "annual": Strategy("年末再平衡", TARGET_WEIGHTS, frozenset((12,))),
+    "buy_hold": Strategy("买入后持有", TARGET_WEIGHTS, frozenset()),
+    "annual_ndx_bond": Strategy("纳指 100 / 国开债 50/50（年末再平衡）",
+                                {"bond": 0.5, "ndx": 0.5}, frozenset((12,))),
+}
 
 
 @dataclass(frozen=True)
@@ -62,24 +73,24 @@ EVENT_FIELDS = (
 def backtest(market: MarketData) -> dict[str, list[PortfolioPoint]]:
     first = market.months[0]
     portfolios = {
-        key: [PortfolioPoint(BASE, None, False, TARGET_WEIGHTS.copy())]
-        for key in REBALANCE_MONTHS
+        key: [PortfolioPoint(BASE, None, False, strategy.target_weights.copy())]
+        for key, strategy in STRATEGIES.items()
     }
     previous = first
     for month in market.months[1:]:
         growth = {key: points[month].level_cny / points[previous].level_cny
                   for key, points in market.assets.items()}
-        for strategy, scheduled in REBALANCE_MONTHS.items():
-            last = portfolios[strategy][-1]
-            positions = {key: last.ending_weights[key] * growth[key] for key in TARGET_WEIGHTS}
+        for key, strategy in STRATEGIES.items():
+            last = portfolios[key][-1]
+            positions = {asset: weight * growth[asset] for asset, weight in last.ending_weights.items()}
             multiplier = math.fsum(positions.values())
             nav = last.nav * multiplier
             if not math.isfinite(nav) or nav <= 0:
-                raise DataError(f"{strategy}: invalid net asset value in {month:%Y-%m}")
-            rebalance = month.month in scheduled
-            weights = (TARGET_WEIGHTS.copy() if rebalance
-                       else {key: value / multiplier for key, value in positions.items()})
-            portfolios[strategy].append(
+                raise DataError(f"{key}: invalid net asset value in {month:%Y-%m}")
+            rebalance = month.month in strategy.rebalance_months
+            weights = (strategy.target_weights.copy() if rebalance
+                       else {asset: value / multiplier for asset, value in positions.items()})
+            portfolios[key].append(
                 PortfolioPoint(nav, multiplier - 1, rebalance, weights)
             )
         previous = month

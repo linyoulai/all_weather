@@ -18,13 +18,12 @@ import csv
 from datetime import date
 from pathlib import Path
 
-from .analysis import REBALANCE_MONTHS
+from .analysis import STRATEGIES
 from .calendar import month_end, month_range
 from .data import fred_csv, pink_sheet_xlsx
-from .model import GRAMS_PER_TROY_OUNCE, METAL_WEIGHTS, TARGET_WEIGHTS, bond_growth
+from .model import GRAMS_PER_TROY_OUNCE, METAL_WEIGHTS, bond_growth
 
-NAMES = {"monthly": "月末再平衡", "quarterly": "季末再平衡", "annual": "年末再平衡",
-         "buy_hold": "买入后持有"}
+NAMES = {key: strategy.label for key, strategy in STRATEGIES.items()}
 
 
 def effective_rate(deposits: dict[date, float], month: date) -> float:
@@ -62,7 +61,7 @@ def proxy_levels(months: list[date], deposits: dict[date, float],
     return bond, gold, metals
 
 
-def _strategy_results(steps, scheduled_default=REBALANCE_MONTHS):
+def _strategy_results(steps):
     """Run the drift-and-rebalance loop over precomputed daily steps.
 
     Each step is ``(day, growth: dict[str, float], rebalance: bool)``. The first
@@ -70,23 +69,25 @@ def _strategy_results(steps, scheduled_default=REBALANCE_MONTHS):
     previous step to the current one.
     """
     results = {}
-    for strategy, scheduled in scheduled_default.items():
-        weights = dict(TARGET_WEIGHTS)
+    for key, strategy in STRATEGIES.items():
+        weights = strategy.target_weights.copy()
         nav = peak = 100.0
         peak_day = steps[0][0]
         max_dd, dd_peak, dd_trough = 0.0, steps[0][0], None
         for day, growth, rebalance in steps[1:]:
-            nav *= sum(weights[k] * growth[k] for k in TARGET_WEIGHTS)
-            total = sum(weights[k] * growth[k] for k in TARGET_WEIGHTS)
-            weights = {k: weights[k] * growth[k] / total for k in TARGET_WEIGHTS}
-            if rebalance and day.month in scheduled:
-                weights = dict(TARGET_WEIGHTS)
+            positions = {asset: weight * growth[asset] for asset, weight in weights.items()}
+            total = sum(positions.values())
+            nav *= total
+            if rebalance and day.month in strategy.rebalance_months:
+                weights = strategy.target_weights.copy()
+            else:
+                weights = {asset: value / total for asset, value in positions.items()}
             if nav > peak:
                 peak, peak_day = nav, day
             drawdown = nav / peak - 1
             if drawdown < max_dd:
                 max_dd, dd_peak, dd_trough = drawdown, peak_day, day
-        results[strategy] = (nav, max_dd, dd_peak, dd_trough)
+        results[key] = (nav, max_dd, dd_peak, dd_trough)
     return results
 
 
